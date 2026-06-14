@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>표창 메가 파워 — 修練</title>
+<style>
+/* =========================================================================
+   표창 키우기 (Shuriken Idle) — 단일 파일 방치형 게임
+   디자인 컨셉: 일본 닌자 수련장(道場) 테마. 먹빛(墨) 배경 + 주홍 인주(朱) 강조색
+   + 화선지(和紙) 질감의 카드. 손글씨 느낌 디스플레이 폰트 + 명조 본문.
+   ========================================================================= */
+
+/* ---- 폰트: 시스템 명조/고딕 폴백 (외부 의존성 없음) ---- */
+:root{
+  /* 색상 토큰 */
+  --ink:#14110f;          /* 먹빛 배경 */
+  --ink-2:#1e1a17;        /* 살짝 밝은 먹 */
+  --washi:#ece3d0;        /* 화선지(밝은 종이) */
+  --washi-2:#ded2b8;      /* 화선지 그림자 */
+  --vermilion:#c0392b;    /* 인주 주홍 */
+  --vermilion-2:#e05d4b;  /* 밝은 주홍 */
+  --gold:#c9a227;         /* 금박 */
+  --jade:#3a7d6c;         /* 비취(보조) */
+  --indigo:#2c4a6e;       /* 쪽빛(보조) */
+  --text:#f1e9d8;         /* 본문 밝은 글자 */
+  --muted:#9a8f7d;        /* 흐린 글자 */
+  --line:#3a332c;         /* 구분선 */
+
+  /* 희귀도 색상 */
+  --r-common:#9aa0a6;
+  --r-rare:#3d8bd4;
+  --r-epic:#9b59b6;
+  --r-legendary:#e8a33d;
+  --r-mythic:#e0517a;
+  --r-ancient:#8a5cf0;
+  --r-celestial:#34d3c4;
+  --r-divine:#f0c850;
+  --r-void:#b07cff;
+  --r-chrono:#3fd0c0;
+  --r-chaos:#e8421f;
+  --r-genesis:#9a7cff;
+  --r-infinity:#ffd24a;
+
+  /* 배경 글로우 (테마별로 교체됨) */
+  --bg-glow1:#241f1b;
+  --bg-glow2:#221a26;
+}
+
+/* ===== 테마: 화이트(종이) 모드 ===== */
+body[data-theme="light"]{
+  --ink:#efe7d6;          /* 화선지 배경 */
+  --ink-2:#f7f1e4;        /* 카드 배경 */
+  --washi:#3a2c1e;        /* 진한 먹(밝은 배경 위 텍스트용) */
+  --washi-2:#5e4c38;
+  --text:#2c2419;         /* 본문 진한 글자 */
+  --muted:#8a7a64;        /* 흐린 글자 */
+  --line:#d8cab0;         /* 구분선 */
+  --bg-glow1:#fff8ea;
+  --bg-glow2:#f3e8d8;
+}
+/* 라이트모드에서 너무 밝아 안 보이는 요소 보정 */
+body[data-theme="light"] .res, body[data-theme="light"] .tab,
+body[data-theme="light"] .ammo-slot, body[data-theme="light"] .upgrade,
+body[data-theme="light"] .ach, body[data-theme="light"] .stage-bar,
+body[data-theme="light"] .ammo-rail{ background:#ffffff; }
+body[data-theme="light"] .seal{ color:#fff; }
+
+/* ===== 테마: 쪽빛(인디고) 모드 ===== */
+body[data-theme="indigo"]{
+  --ink:#0e1422;
+  --ink-2:#16203a;
+  --line:#2a3a5a;
+  --bg-glow1:#1a2444;
+  --bg-glow2:#241a3a;
+}
+/* ===== 테마: 숲(포레스트) 모드 ===== */
+body[data-theme="forest"]{
+  --ink:#0e1a14;
+  --ink-2:#16261e;
+  --line:#2a4636;
+  --bg-glow1:#16301f;
+  --bg-glow2:#1a2a2a;
+  --vermilion:#2e8b57;
+  --vermilion-2:#46b070;
+}
+/* ===== 테마: 벚꽃(사쿠라) 모드 ===== */
+body[data-theme="sakura"]{
+  --ink:#2a1a22;
+  --ink-2:#3a2430;
+  --line:#5a3a4a;
+  --bg-glow1:#3a2030;
+  --bg-glow2:#2a1a2a;
+  --vermilion:#e0699a;
+  --vermilion-2:#f08ab0;
+  --gold:#e8b0c8;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body.no-anim *{animation:none !important; transition:none !important;}
+html,body{height:100%;}
+body{
+  font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif KR","Apple SD Gothic Neo",serif;
+  background:
+    radial-gradient(circle at 20% 10%, var(--bg-glow1) 0%, transparent 55%),
+    radial-gradient(circle at 85% 90%, var(--bg-glow2) 0%, transparent 50%),
+    var(--ink);
+  color:var(--text);
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  user-select:none;
+  transition:background-color .3s, color .3s;
+}
+
+/* 배경에 떠다니는 은은한 표창 문양 */
+body::before{
+  content:"";
+  position:fixed; inset:0;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(192,57,43,.015) 0 2px, transparent 2px 22px);
+  pointer-events:none; z-index:0;
+}
+
+/* ====================== 레이아웃 ====================== */
+#app{position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:14px 14px 90px;}
+
+header.topbar{
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  padding:12px 16px; margin-bottom:14px;
+  background:linear-gradient(180deg,var(--ink-2),#191512);
+  border:1px solid var(--line); border-radius:16px;
+  box-shadow:0 6px 22px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.03);
+}
+.brand{display:flex; align-items:center; gap:10px;}
+.brand .seal{
+  width:46px;height:46px;flex:0 0 46px;
+  display:grid;place-items:center;
+  background:var(--vermilion); color:var(--washi);
+  border-radius:12px; font-size:24px; font-weight:700;
+  box-shadow:0 0 0 2px rgba(0,0,0,.3), inset 0 0 12px rgba(0,0,0,.35);
+  transform:rotate(-4deg);
+}
+.brand h1{font-size:20px; letter-spacing:2px; line-height:1.1;}
+.brand h1 small{display:block; font-size:11px; color:var(--muted); letter-spacing:4px; font-weight:400;}
+
+/* 상단 자원 표시 */
+.resbar{display:flex; gap:8px; margin-left:auto; flex-wrap:wrap;}
+.res{
+  background:#0f0c0a; border:1px solid var(--line); border-radius:12px;
+  padding:6px 12px; min-width:96px; text-align:center;
+}
+.res .lbl{font-size:10px; color:var(--muted); letter-spacing:2px;}
+.res .val{font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;}
+.res.power .val{color:var(--vermilion-2);}
+.res.coin .val{color:var(--gold);}
+.res.level .val{color:var(--jade);}
+
+/* ====================== 메인 그리드 ====================== */
+.grid{display:grid; grid-template-columns:1fr; gap:14px;}
+@media(min-width:880px){ .grid{grid-template-columns:380px 1fr;} }
+
+.card{
+  background:linear-gradient(180deg, rgba(236,227,208,.04), rgba(0,0,0,.12)), var(--ink-2);
+  border:1px solid var(--line); border-radius:16px; padding:16px;
+  box-shadow:0 6px 22px rgba(0,0,0,.4);
+}
+.card h2{
+  font-size:14px; letter-spacing:3px; color:var(--washi);
+  margin-bottom:12px; padding-bottom:8px; border-bottom:1px solid var(--line);
+  display:flex; align-items:center; gap:8px;
+}
+.card h2 .kanji{color:var(--vermilion-2); font-size:18px;}
+
+/* ====================== 던지기 영역 ====================== */
+.throw-zone{text-align:center; position:relative; overflow:hidden;}
+#dojo{
+  position:relative; height:200px; margin:8px 0 14px;
+  border-radius:14px; border:1px dashed var(--line);
+  background:
+    radial-gradient(circle at center, rgba(192,57,43,.10), transparent 60%),
+    repeating-radial-gradient(circle at center, transparent 0 22px, rgba(255,255,255,.02) 22px 23px);
+  display:grid; place-items:center; cursor:pointer;
+}
+/* 과녁 */
+.target{
+  width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle, var(--washi) 0 18%, var(--vermilion) 18% 30%,
+            var(--washi) 30% 46%, var(--vermilion) 46% 60%, var(--washi) 60% 76%,
+            var(--vermilion) 76% 100%);
+  box-shadow:0 0 0 4px rgba(0,0,0,.3), 0 8px 20px rgba(0,0,0,.5);
+  transition:transform .08s ease;
+  position:relative;
+}
+#dojo:active .target{transform:scale(.94);}
+.target .bull{
+  position:absolute; inset:0; display:grid; place-items:center;
+  font-size:30px; color:var(--ink); font-weight:700;
+}
+
+.big-shuriken{ display:inline-block; width:22px; height:22px; vertical-align:-4px; }
+.big-shuriken svg{width:100%; height:100%; display:block;}
+
+/* 던지기 버튼 */
+.btn{
+  font-family:inherit; cursor:pointer; border:none; border-radius:12px;
+  padding:12px 16px; font-size:14px; letter-spacing:1px; font-weight:700;
+  background:linear-gradient(180deg,var(--vermilion-2),var(--vermilion));
+  color:var(--washi); box-shadow:0 4px 0 #7d2419, 0 6px 14px rgba(0,0,0,.4);
+  transition:transform .06s ease, box-shadow .06s ease, filter .15s;
+  width:100%;
+}
+.btn:active{transform:translateY(3px); box-shadow:0 1px 0 #7d2419, 0 2px 6px rgba(0,0,0,.4);}
+.btn:disabled{filter:grayscale(.7) brightness(.6); cursor:not-allowed; box-shadow:none; transform:none;}
+.btn.gold{background:linear-gradient(180deg,#e3c14a,var(--gold)); color:#2a2104; box-shadow:0 4px 0 #8a6f14, 0 6px 14px rgba(0,0,0,.4);}
+.btn.gold:active{box-shadow:0 1px 0 #8a6f14;}
+.btn.ghost{background:#0f0c0a; color:var(--text); border:1px solid var(--line); box-shadow:none;}
+.btn.ghost:active{transform:translateY(2px);}
+.btn.small{padding:8px 10px; font-size:12px; width:auto;}
+
+/* 던질 때마다 솟는 숫자 효과 */
+.floater{
+  position:absolute; font-weight:700; font-size:18px; color:var(--vermilion-2);
+  pointer-events:none; animation:floatUp .9s ease-out forwards; text-shadow:0 1px 3px #000;
+  z-index:5;
+}
+@keyframes floatUp{
+  0%{opacity:0; transform:translateY(0) scale(.8);}
+  20%{opacity:1; transform:translateY(-10px) scale(1.1);}
+  100%{opacity:0; transform:translateY(-60px) scale(1);}
+}
+
+/* 날아가는 표창 애니메이션 */
+.flying{
+  position:absolute; width:30px; height:30px; pointer-events:none; z-index:4;
+  animation:fly .35s linear forwards;
+}
+.flying svg{width:100%; height:100%; display:block;}
+@keyframes fly{
+  0%{transform:translate(0,60px) rotate(0deg); opacity:0;}
+  20%{opacity:1;}
+  100%{transform:translate(0,-40px) rotate(720deg); opacity:0;}
+}
+
+/* 스탯 줄 */
+.statline{display:flex; justify-content:space-between; font-size:13px; padding:6px 0; color:var(--muted);}
+.statline b{color:var(--text); font-variant-numeric:tabular-nums;}
+
+/* ====================== 강화 / 업그레이드 ====================== */
+.upgrade{
+  display:flex; align-items:center; gap:10px; padding:10px;
+  border:1px solid var(--line); border-radius:12px; margin-bottom:8px;
+  background:rgba(0,0,0,.18);
+}
+.upgrade .ic{font-size:22px; width:34px; text-align:center;}
+.upgrade .info{flex:1; min-width:0;}
+.upgrade .info .t{font-size:13px; font-weight:700;}
+.upgrade .info .d{font-size:11px; color:var(--muted); margin-top:2px;}
+.upgrade .lv{font-size:11px; color:var(--jade);}
+
+/* ====================== 탭 ====================== */
+.tabs{display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;}
+.tab{
+  flex:1; min-width:70px; text-align:center; padding:10px 6px; font-size:12px; letter-spacing:1px;
+  border:1px solid var(--line); border-radius:10px; cursor:pointer; color:var(--muted);
+  background:#0f0c0a; transition:all .15s; font-weight:700;
+}
+.tab.active{background:var(--vermilion); color:var(--washi); border-color:var(--vermilion);}
+/* 설정 탭: 눈에 잘 띄게 금색 강조 */
+.tab[data-tab="settings"]{
+  border-color:var(--gold); color:var(--gold);
+  box-shadow:0 0 8px rgba(201,162,39,.35);
+}
+.tab[data-tab="settings"].active{background:var(--gold); color:#2a2104; border-color:var(--gold);}
+.panel{display:none;}
+.panel.active{display:block; animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+
+/* ====================== 설정 패널 ====================== */
+.set-group{margin:16px 0; padding:14px; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,.15);}
+.set-label{font-size:13px; font-weight:700; letter-spacing:1px; margin-bottom:10px; color:var(--washi);}
+.theme-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:8px;}
+.theme-card{
+  border:2px solid var(--line); border-radius:10px; padding:10px 8px; cursor:pointer;
+  text-align:center; transition:transform .1s, border-color .15s;
+}
+.theme-card:hover{transform:translateY(-2px);}
+.theme-card.selected{border-color:var(--gold); box-shadow:0 0 10px rgba(201,162,39,.35);}
+.theme-card .swatch{height:30px; border-radius:6px; margin-bottom:6px; border:1px solid rgba(0,0,0,.3);}
+.theme-card .tname{font-size:11px; font-weight:700; color:var(--text);}
+.opt-row{display:flex; justify-content:space-between; align-items:center; padding:8px 4px; font-size:13px; cursor:pointer; border-bottom:1px solid var(--line);}
+.opt-row:last-child{border-bottom:none;}
+.opt-row input[type=checkbox]{width:20px; height:20px; cursor:pointer; accent-color:var(--vermilion);}
+.text-input{
+  width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line);
+  background:#0f0c0a; color:var(--text); font-family:inherit; font-size:14px;
+}
+body[data-theme="light"] .text-input{background:#fff;}
+/* 마법부여 */
+.enchant-slots{display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px;}
+.enchant-slot{
+  border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center;
+  background:rgba(0,0,0,.18); min-height:74px; display:flex; flex-direction:column; justify-content:center; gap:3px;
+}
+.enchant-slot.empty{opacity:.5; border-style:dashed;}
+.enchant-slot .ei{font-size:22px;}
+.enchant-slot .en{font-size:12px; font-weight:700;}
+.enchant-slot .eg{font-size:10px; color:var(--gold);}
+.enchant-slot .ev{font-size:10px; color:var(--muted);}
+.enchant-guide-row{display:flex; align-items:center; gap:8px; padding:5px 0; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line);}
+.enchant-guide-row:last-child{border-bottom:none;}
+.enchant-guide-row b{color:var(--text);}
+
+/* ====================== 상점 표창 카드 ====================== */
+.shuriken-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px;}
+.sk-card{
+  border:1px solid var(--line); border-radius:14px; padding:12px; position:relative;
+  background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.2));
+  overflow:hidden;
+}
+.sk-card.owned{border-color:var(--gold);}
+.sk-card .rar{
+  position:absolute; top:8px; right:8px; font-size:9px; letter-spacing:1px;
+  padding:2px 6px; border-radius:6px; font-weight:700; color:#000;
+}
+.sk-card .face{font-size:38px; text-align:center; margin:6px 0; filter:drop-shadow(0 3px 4px rgba(0,0,0,.5));}
+.sk-card .face svg{width:46px; height:46px; display:block; margin:0 auto;}
+.sk-card .nm{font-size:13px; font-weight:700; text-align:center;}
+.sk-card .bonus{font-size:10px; color:var(--muted); text-align:center; margin:4px 0 10px; line-height:1.5;}
+.sk-card .price{font-size:12px; text-align:center; color:var(--gold); margin-bottom:8px; font-weight:700;}
+.sk-card .owntag{
+  text-align:center; font-size:11px; color:var(--gold); font-weight:700; padding:8px 0;
+}
+.glow-mythic{box-shadow:0 0 16px rgba(224,81,122,.35);}
+.glow-legendary{box-shadow:0 0 14px rgba(232,163,61,.3);}
+.glow-ancient{box-shadow:0 0 18px rgba(138,92,240,.4);}
+.glow-celestial{box-shadow:0 0 22px rgba(52,211,196,.45); border-color:var(--r-celestial);}
+.glow-divine{box-shadow:0 0 24px rgba(240,200,80,.5); border-color:var(--r-divine);}
+.glow-void{box-shadow:0 0 28px rgba(176,124,255,.55); border-color:var(--r-void);}
+.glow-chrono{box-shadow:0 0 26px rgba(63,208,192,.55); border-color:var(--r-chrono);}
+.glow-chaos{box-shadow:0 0 28px rgba(232,66,31,.6); border-color:var(--r-chaos);}
+.glow-genesis{box-shadow:0 0 30px rgba(154,124,255,.6); border-color:var(--r-genesis);}
+.glow-infinity{box-shadow:0 0 34px rgba(255,210,74,.65); border-color:var(--r-infinity);}
+
+/* ====================== 뽑기 ====================== */
+.gacha-box{text-align:center;}
+.gacha-stage{
+  height:150px; border-radius:14px; margin:10px 0; display:grid; place-items:center;
+  border:1px solid var(--line);
+  background:radial-gradient(circle, rgba(201,162,39,.12), transparent 70%);
+  font-size:60px; position:relative; overflow:hidden;
+}
+.gacha-stage.rolling{animation:shake .12s linear infinite;}
+.gacha-stage svg{width:90px; height:90px; display:block;}
+@keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);}}
+.gacha-result{font-size:14px; min-height:20px; margin-bottom:10px; font-weight:700;}
+
+/* ====================== 업적 ====================== */
+.ach{
+  display:flex; align-items:center; gap:10px; padding:10px;
+  border:1px solid var(--line); border-radius:10px; margin-bottom:7px;
+  background:rgba(0,0,0,.18); opacity:.5;
+}
+.ach.done{opacity:1; border-color:var(--gold); background:rgba(201,162,39,.08);}
+.ach .ic{font-size:20px;}
+.ach .info{flex:1;}
+.ach .info .t{font-size:12px; font-weight:700;}
+.ach .info .d{font-size:10px; color:var(--muted);}
+.ach .chk{font-size:16px; color:var(--gold);}
+
+/* ====================== 성 방어전 (Castle Defense) ====================== */
+.boss-zone{text-align:center;}
+
+/* 스테이지 정보 바 */
+.stage-bar{display:flex; justify-content:space-between; align-items:center; margin:4px 0 8px; padding:8px 12px; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px;}
+.stage-info{display:flex; flex-direction:column; gap:2px;}
+.stage-num{font-size:14px; font-weight:700; letter-spacing:1px;}
+.stage-type{font-size:11px; color:var(--jade); font-weight:700;}
+.stage-type.boss{color:var(--vermilion-2);}
+.stage-sub{font-size:11px; color:var(--muted);}
+.stage-sub b{color:var(--text);}
+
+/* 전장: 하늘/땅으로 나뉜 횡스크롤 무대 */
+.battlefield{
+  position:relative; height:210px; border-radius:14px; overflow:hidden;
+  border:1px solid var(--line); margin:6px 0 8px;
+  background:linear-gradient(180deg, #2a3a52 0%, #3a4a64 40%, #4a3a52 40%, #2a2030 100%);
+}
+.battlefield::before{
+  content:""; position:absolute; left:0; right:0; top:30%; height:30%;
+  background:
+    radial-gradient(60px 30px at 12% 100%, #1d2a3a 60%, transparent 62%),
+    radial-gradient(80px 36px at 32% 100%, #22303f 60%, transparent 62%),
+    radial-gradient(70px 30px at 55% 100%, #1d2a3a 60%, transparent 62%);
+  opacity:.7;
+}
+.battlefield .ground{
+  position:absolute; left:0; right:0; bottom:0; height:40%;
+  background:linear-gradient(180deg, #4a3a30, #2a201a);
+  box-shadow:inset 0 4px 8px rgba(0,0,0,.4);
+}
+.battlefield .ground::before{
+  content:""; position:absolute; inset:0;
+  background:repeating-linear-gradient(90deg, rgba(0,0,0,.12) 0 1px, transparent 1px 26px);
+}
+
+/* 성 (오른쪽 하단 중앙) */
+.castle{
+  position:absolute; right:8px; bottom:6%; width:92px; height:82px; z-index:2;
+  filter:drop-shadow(0 3px 6px rgba(0,0,0,.5));
+}
+.castle svg{display:block; width:100%; height:100%;}
+.castle.hurt{animation:castleHurt .3s;}
+@keyframes castleHurt{0%{transform:translateX(0);}25%{transform:translateX(-5px);}50%{transform:translateX(4px) ;filter:brightness(1.8) drop-shadow(0 0 8px var(--vermilion));}75%{transform:translateX(-2px);}100%{transform:translateX(0);}}
+.castle.broken{animation:castleBreak .8s forwards;}
+@keyframes castleBreak{0%{transform:scale(1) rotate(0);opacity:1;}100%{transform:scale(.85) rotate(-6deg) translateY(10px); opacity:.25; filter:grayscale(1);}}
+
+/* 적(몹/보스) */
+.enemy{
+  position:absolute; bottom:8%; z-index:3; cursor:pointer;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));
+  transition:filter .1s;
+}
+.enemy svg{display:block; width:100%; height:100%; pointer-events:none;}
+.enemy.mob{width:44px; height:44px;}
+.enemy.boss{width:80px; height:80px; bottom:7%;}
+.enemy .ehp{position:absolute; top:-7px; left:8%; right:8%; height:5px; background:#0f0c0a; border:1px solid #000; border-radius:3px; overflow:hidden;}
+.enemy .ehp i{display:block; height:100%; background:linear-gradient(90deg,#e0533a,#ffb04a); width:100%;}
+.enemy.boss .ehp{top:-10px; height:7px;}
+.enemy.walk{animation:enemyBob .5s ease-in-out infinite;}
+@keyframes enemyBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+.enemy.hit{filter:brightness(2.5) drop-shadow(0 0 6px #fff);}
+.enemy.attacking{animation:enemyAtk .4s ease-in-out infinite;}
+@keyframes enemyAtk{0%,100%{transform:translateX(0);}50%{transform:translateX(6px);}}
+.enemy.dying{animation:enemyDie .35s forwards; pointer-events:none;}
+@keyframes enemyDie{0%{transform:scale(1) rotate(0);opacity:1;}100%{transform:scale(.2) rotate(40deg);opacity:0;}}
+
+/* 표창 발사체 (성→적 방향, 즉 오른쪽에서 왼쪽으로 날아감) */
+.projectile{position:absolute; width:22px; height:22px; z-index:4; pointer-events:none;}
+.projectile svg{display:block; width:100%; height:100%;}
+
+/* 타격 임팩트 / 데미지 숫자 */
+.impact{position:absolute; font-size:22px; z-index:5; pointer-events:none; animation:pop .4s ease-out forwards;}
+@keyframes pop{0%{transform:scale(.3); opacity:0;}30%{transform:scale(1.2); opacity:1;}100%{transform:scale(1.5); opacity:0;}}
+.dmg-float{position:absolute; font-size:14px; font-weight:700; color:#ffe27a; text-shadow:0 1px 3px #000; z-index:6; pointer-events:none; animation:floatUp .8s ease-out forwards;}
+.dmg-float.crit{font-size:19px; color:#ff5a5a; text-shadow:0 0 6px #ff0,0 1px 3px #000;}
+
+/* 성 HP */
+.castle-hp-wrap{display:flex; align-items:center; gap:8px; margin:6px 0;}
+.chp-label{font-size:12px; font-weight:700; white-space:nowrap;}
+.hpbar{height:22px; border-radius:11px; background:#0f0c0a; border:1px solid var(--line); overflow:hidden; flex:1;}
+.hpfill{height:100%; width:100%; transition:width .2s; display:grid; place-items:center;}
+.hpfill span{font-size:11px; color:#fff; font-weight:700; text-shadow:0 1px 2px #000;}
+.castle-fill{background:linear-gradient(90deg,#3a7d6c,#5fae99);}
+.castle-fill.low{background:linear-gradient(90deg,#c0392b,#e05d4b);}
+
+/* 하단 표창 인벤토리 슬롯 줄 */
+.ammo-rail{display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:10px 0; padding:8px; background:rgba(0,0,0,.25); border-radius:12px; border:1px solid var(--line); max-height:120px; overflow-y:auto;}
+.ammo-slot{
+  width:44px; height:44px; border-radius:10px; display:grid; place-items:center;
+  background:linear-gradient(180deg,#1c1814,#0f0c0a);
+  border:1px solid var(--line); position:relative; transition:transform .1s, border-color .15s; flex:0 0 auto;
+}
+.ammo-slot svg{width:30px; height:30px; display:block;}
+.ammo-slot.active{cursor:pointer;}
+.ammo-slot.active:hover{transform:translateY(-2px);}
+.ammo-slot.selected{border-color:var(--gold); box-shadow:0 0 10px rgba(201,162,39,.4);}
+.ammo-slot.locked{opacity:.32; filter:grayscale(1);}
+.ammo-slot .lock{position:absolute; font-size:12px;}
+.ammo-slot .badge{position:absolute; bottom:-3px; right:-3px; font-size:8px; background:var(--vermilion); color:#fff; border-radius:6px; padding:0 3px; font-weight:700;}
+
+/* 성 업그레이드 버튼 */
+.castle-upgrades{display:flex; gap:8px; margin-top:8px;}
+.castle-up{flex:1; display:flex; align-items:center; gap:8px; text-align:left; padding:8px 10px; width:auto;}
+.castle-up .cu-ic{font-size:20px; flex:0 0 auto;}
+.castle-up .cu-info{display:flex; flex-direction:column; line-height:1.3; flex:1; min-width:0;}
+.castle-up .cu-info b{font-size:12px;}
+.castle-up .cu-info span{font-size:10px; color:var(--muted);}
+.castle-up .cu-cost{font-size:11px; color:var(--gold); font-weight:700; white-space:nowrap;}
+
+/* 승/패 오버레이 */
+.battle-overlay{position:absolute; inset:0; z-index:10; display:none; place-items:center; background:rgba(0,0,0,.7); border-radius:14px;}
+.battle-overlay.show{display:grid; animation:fadeIn .3s;}
+.battle-overlay .msg{text-align:center;}
+.battle-overlay .msg .big{font-size:40px; margin-bottom:6px;}
+.battle-overlay .msg .t{font-size:18px; font-weight:700; letter-spacing:2px; margin-bottom:4px;}
+.battle-overlay .msg .t.win{color:var(--jade);}
+.battle-overlay .msg .t.lose{color:var(--vermilion-2);}
+.battle-overlay .msg .d{font-size:12px; color:var(--muted);}
+
+/* ====================== 환생 ====================== */
+.rebirth-zone{text-align:center;}
+.rebirth-zone .big{font-size:42px; margin:8px 0;}
+
+/* ====================== 토스트 알림 ====================== */
+#toasts{position:fixed; left:50%; bottom:80px; transform:translateX(-50%); z-index:50; display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none; width:90%; max-width:420px;}
+.toast{
+  background:var(--ink-2); border:1px solid var(--gold); color:var(--text);
+  padding:10px 16px; border-radius:12px; font-size:13px; box-shadow:0 6px 18px rgba(0,0,0,.6);
+  animation:toastIn .3s ease, toastOut .3s ease 2.4s forwards; text-align:center;
+}
+@keyframes toastIn{from{opacity:0; transform:translateY(16px);} to{opacity:1; transform:none;}}
+@keyframes toastOut{to{opacity:0; transform:translateY(-10px);}}
+
+/* ====================== 하단 저장 표시 ====================== */
+.savebar{
+  position:fixed; left:0; right:0; bottom:0; z-index:40;
+  display:flex; gap:8px; justify-content:center; align-items:center;
+  padding:10px 14px; background:linear-gradient(180deg,transparent,var(--ink) 40%);
+}
+.savebar .pill{
+  background:var(--ink-2); border:1px solid var(--line); border-radius:20px;
+  padding:7px 14px; font-size:11px; color:var(--muted);
+}
+
+/* 오프라인 보상 모달 */
+.modal-bg{position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:100; display:none; place-items:center; padding:20px;}
+.modal-bg.show{display:grid;}
+.modal{
+  background:var(--ink-2); border:1px solid var(--gold); border-radius:18px; padding:24px;
+  max-width:340px; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,.7);
+}
+.modal h3{font-size:18px; letter-spacing:2px; margin-bottom:10px; color:var(--gold);}
+.modal p{font-size:13px; color:var(--text); line-height:1.7; margin-bottom:16px;}
+.modal .big{font-size:30px; margin:10px 0;}
+
+/* 작은 글자 */
+.hint{font-size:11px; color:var(--muted); line-height:1.6; margin-top:8px;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== 상단바 ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="seal">手</div>
+      <h1>표창 메가 파워<small>SHURIKEN · 修練</small></h1>
+    </div>
+    <div class="resbar">
+      <div class="res power"><div class="lbl">표창력</div><div class="val" id="rPower">0</div></div>
+      <div class="res coin"><div class="lbl">코인</div><div class="val" id="rCoin">0</div></div>
+      <div class="res level"><div class="lbl">수련 레벨</div><div class="val" id="rLevel">1</div></div>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- ===================== 왼쪽: 던지기 + 강화 ===================== -->
+    <div>
+      <!-- 던지기 도장 -->
+      <section class="card throw-zone">
+        <h2><span class="kanji">投</span> 표창 던지기</h2>
+        <div id="dojo">
+          <div class="target"><div class="bull">的</div></div>
+        </div>
+        <button class="btn" id="throwBtn">표창 던지기 <span class="big-shuriken" id="throwIcon"></span></button>
+        <div style="margin-top:12px">
+          <div class="statline"><span>한 번 던질 때</span><b id="sPerThrow">+1</b></div>
+          <div class="statline"><span>초당 자동 생산</span><b id="sPerSec">0 /초</b></div>
+          <div class="statline"><span>수집 보너스</span><b id="sCollect">×1.00</b></div>
+          <div class="statline"><span>환생 보너스</span><b id="sRebirth">×1.00</b></div>
+        </div>
+        <p class="hint">과녁을 직접 눌러도 표창을 던질 수 있습니다.</p>
+      </section>
+
+      <!-- 강화 -->
+      <section class="card" style="margin-top:14px">
+        <h2><span class="kanji">鍛</span> 표창 강화</h2>
+        <div id="upgradeList"></div>
+      </section>
+    </div>
+
+    <!-- ===================== 오른쪽: 탭 영역 ===================== -->
+    <div>
+      <section class="card">
+        <div class="tabs">
+          <div class="tab active" data-tab="shop">상점</div>
+          <div class="tab" data-tab="gacha">뽑기</div>
+          <div class="tab" data-tab="boss">보스전</div>
+          <div class="tab" data-tab="ach">업적</div>
+          <div class="tab" data-tab="rebirth">환생</div>
+          <div class="tab" data-tab="enchant">마법부여</div>
+          <div class="tab" data-tab="settings">⚙ 설정</div>
+        </div>
+
+        <!-- 상점 -->
+        <div class="panel active" id="panel-shop">
+          <h2 style="border:none; padding:0;"><span class="kanji">店</span> 표창 상점</h2>
+          <p class="hint" style="margin-bottom:10px">코인으로 표창을 수집하세요. 보유한 표창은 영구적인 수집·생산 보너스를 줍니다.</p>
+          <div class="shuriken-grid" id="shopGrid"></div>
+        </div>
+
+        <!-- 뽑기 -->
+        <div class="panel" id="panel-gacha">
+          <h2 style="border:none; padding:0;"><span class="kanji">抽</span> 표창 뽑기</h2>
+          <div class="gacha-box">
+            <div class="gacha-stage" id="gachaStage">🎴</div>
+            <div class="gacha-result" id="gachaResult">희귀도에 따라 다양한 표창과 보상이 나옵니다.</div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn gold" id="gachaBtn1">1회 뽑기 (코인 <span id="gachaCost1">100</span>)</button>
+              <button class="btn gold" id="gachaBtn10">10회 뽑기 (코인 <span id="gachaCost10">900</span>)</button>
+            </div>
+            <p class="hint">대부분 코인·표창력 보상이며, 새 표창은 아주 드물게 나옵니다. 표창은 주로 상점에서 모으세요.</p>
+          </div>
+        </div>
+
+        <!-- 보스전: 성 디펜스 -->
+        <div class="panel" id="panel-boss">
+          <h2 style="border:none; padding:0;"><span class="kanji">城</span> 성 방어전</h2>
+
+          <!-- 스테이지 정보 바 -->
+          <div class="stage-bar">
+            <div class="stage-info">
+              <span class="stage-num" id="stageNum">스테이지 1</span>
+              <span class="stage-type" id="stageType">일반</span>
+            </div>
+            <div class="stage-info" style="text-align:right">
+              <span class="stage-sub">처치 <b id="killCount">0</b> · 웨이브 <b id="waveLeft">0</b></span>
+            </div>
+          </div>
+
+          <!-- 전장: 적이 왼→오른쪽 성으로 진군 -->
+          <div class="battlefield" id="battlefield">
+            <div class="ground"></div>
+            <!-- 성 (오른쪽 하단 중앙) -->
+            <div class="castle" id="castle"></div>
+            <!-- 적들은 JS가 동적으로 생성 -->
+            <!-- 승/패 오버레이 -->
+            <div class="battle-overlay" id="battleOverlay"><div class="msg" id="battleMsg"></div></div>
+          </div>
+
+          <!-- 성 HP -->
+          <div class="castle-hp-wrap">
+            <span class="chp-label">🏰 성 내구도</span>
+            <div class="hpbar castle-hpbar"><div class="hpfill castle-fill" id="castleHp"><span id="castleHpTxt">100 / 100</span></div></div>
+          </div>
+
+          <!-- 표창 선택 슬롯 -->
+          <p class="hint" style="margin:8px 0 0">적을 직접 누르거나 발사 버튼으로 공격하세요. 강한 표창일수록 데미지가 큽니다.</p>
+          <div class="ammo-rail" id="ammoRail"></div>
+
+          <button class="btn" id="attackBtn">표창 발사! (가장 앞선 적 공격)</button>
+          <p class="hint" id="bossInfo"></p>
+
+          <!-- 성 업그레이드 -->
+          <div class="castle-upgrades">
+            <button class="btn ghost small castle-up" id="upCastle">
+              <span class="cu-ic">🧱</span>
+              <span class="cu-info"><b>성벽 보강</b><span id="upCastleDesc">내구도 +20%</span></span>
+              <span class="cu-cost" id="upCastleCost">코인 100</span>
+            </button>
+            <button class="btn ghost small castle-up" id="upTurret">
+              <span class="cu-ic">🏹</span>
+              <span class="cu-info"><b>자동 포탑</b><span id="upTurretDesc">초당 자동 공격</span></span>
+              <span class="cu-cost" id="upTurretCost">코인 250</span>
+            </button>
+          </div>
+        </div>
+
+
+        <!-- 업적 -->
+        <div class="panel" id="panel-ach">
+          <h2 style="border:none; padding:0;"><span class="kanji">勳</span> 업적</h2>
+          <div id="achList" style="margin-top:10px"></div>
+        </div>
+
+        <!-- 환생 -->
+        <div class="panel" id="panel-rebirth">
+          <h2 style="border:none; padding:0;"><span class="kanji">転</span> 환생</h2>
+          <div class="rebirth-zone">
+            <div class="big">🌀</div>
+            <p class="hint" style="margin-bottom:12px">
+              모든 표창력·코인·강화·레벨을 초기화하는 대신,<br>
+              영구적인 <b style="color:var(--vermilion-2)">환생 정수</b>를 얻습니다.<br>
+              정수는 모든 생산량에 영구 곱연산 보너스를 줍니다.
+            </p>
+            <div class="statline"><span>현재 환생 횟수</span><b id="rbCount">0</b></div>
+            <div class="statline"><span>보유 환생 정수</span><b id="rbEssence">0</b></div>
+            <div class="statline"><span>현재 환생 보너스</span><b id="rbBonus">×1.00</b></div>
+            <div class="statline"><span>이번에 얻을 정수</span><b id="rbGain">0</b></div>
+            <button class="btn gold" id="rebirthBtn" style="margin-top:12px">환생하기</button>
+            <p class="hint">표창력 누적 1만 이상부터 환생 정수를 얻을 수 있습니다.</p>
+          </div>
+        </div>
+
+        <!-- 마법부여(인챈트) -->
+        <div class="panel" id="panel-enchant">
+          <h2 style="border:none; padding:0;"><span class="kanji">呪</span> 마법부여</h2>
+          <p class="hint" style="margin-bottom:10px">코인을 바쳐 무작위 마법을 부여합니다. 최대 6개까지 보유하며, 모든 표창에 전역으로 적용됩니다.</p>
+          <div class="enchant-slots" id="enchantSlots"></div>
+          <button class="btn gold" id="enchantBtn" style="margin-top:10px">마법부여 (코인 <span id="enchantCost">5,000</span>)</button>
+          <p class="hint" id="enchantHint" style="margin-top:8px"></p>
+          <div class="set-group" style="margin-top:14px">
+            <div class="set-label">📜 부여 가능한 마법</div>
+            <div id="enchantGuide"></div>
+          </div>
+        </div>
+
+        <!-- 설정 -->
+        <div class="panel" id="panel-settings">
+          <h2 style="border:none; padding:0;"><span class="kanji">設</span> 설정 · 커스터마이징</h2>
+
+          <div class="set-group">
+            <div class="set-label">🎨 화면 테마</div>
+            <div class="theme-grid" id="themeGrid"></div>
+          </div>
+
+          <div class="set-group">
+            <div class="set-label">⚔ 던지기 표창 모양</div>
+            <p class="hint" style="margin:0 0 8px">던지기 화면과 날아가는 표창의 모양을 고릅니다. (보유한 표창만 선택 가능)</p>
+            <div class="ammo-rail" id="throwSkinRail" style="max-height:140px"></div>
+          </div>
+
+          <div class="set-group">
+            <div class="set-label">🔧 게임 옵션</div>
+            <label class="opt-row"><span>던지기 숫자 효과 표시</span><input type="checkbox" id="optFloater" checked></label>
+            <label class="opt-row"><span>화면 흔들림·애니메이션</span><input type="checkbox" id="optAnim" checked></label>
+            <label class="opt-row"><span>토스트 알림</span><input type="checkbox" id="optToast" checked></label>
+          </div>
+
+          <div class="set-group">
+            <div class="set-label">✦ 닌자 칭호</div>
+            <p class="hint" style="margin:0 0 8px">상단에 표시될 나만의 칭호를 정하세요.</p>
+            <input type="text" id="optTitle" class="text-input" maxlength="12" placeholder="예: 그림자 일족">
+          </div>
+        </div>
+      </section>
+
+      <!-- 데이터 관리 -->
+      <section class="card" style="margin-top:14px">
+        <h2><span class="kanji">記</span> 데이터</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn ghost small" id="saveBtn">수동 저장</button>
+          <button class="btn ghost small" id="resetBtn">전체 초기화</button>
+        </div>
+        <p class="hint">게임은 5초마다 자동 저장되며, 종료 후 다시 접속하면 오프라인 보상을 받습니다.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- 토스트 / 저장표시 / 모달 -->
+<div id="toasts"></div>
+<div class="savebar"><div class="pill" id="savePill">자동 저장 대기 중…</div></div>
+
+<div class="modal-bg" id="offlineModal">
+  <div class="modal">
+    <h3>귀환을 환영합니다</h3>
+    <div class="big">🏯</div>
+    <p id="offlineText"></p>
+    <button class="btn gold" id="offlineClose">보상 받기</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   게임 로직
+   ========================================================================= */
+
+/* ---------- 숫자 축약 표기 (1.23K, 4.5M 등) ---------- */
+const SUFFIX = ["","K","M","B","T","Qa","Qi","Sx","Sp","Oc","No","Dc","Ud","Dd","Td","Qad","Qid","Sxd","Spd","Ocd","Nod","Vg"];
+function fmt(n){
+  if(!isFinite(n)) return "∞";
+  if(n < 1000) return Math.floor(n).toString();
+  let tier = Math.floor(Math.log10(n)/3);
+  if(tier >= SUFFIX.length){
+    // 표기 한계를 넘으면 지수표기 (예: 2.8e44)
+    return n.toExponential(2).replace("e+","e");
+  }
+  const scaled = n / Math.pow(10, tier*3);
+  return scaled.toFixed(scaled<10?2:scaled<100?1:0) + SUFFIX[tier];
+}
+
+/* ---------- 표창 종류 정의 ----------
+   collect: 보유 시 전체 수집(획득량) 곱연산 보너스
+   prod:    보유 시 초당 자동 생산 가산 보너스 (개당)              */
+const SHURIKENS = [
+  {id:"wood",     name:"나무 표창",   face:"🍂", rarity:"common",    price:25,         collect:0.05, prod:0.15},
+  {id:"iron",     name:"철 표창",     face:"⚙️", rarity:"common",    price:150,        collect:0.10, prod:0.7},
+  {id:"steel",    name:"강철 표창",   face:"🔩", rarity:"rare",      price:1200,       collect:0.20, prod:3.5},
+  {id:"gold",     name:"황금 표창",   face:"🪙", rarity:"epic",      price:9000,       collect:0.40, prod:16},
+  {id:"diamond",  name:"다이아 표창", face:"💎", rarity:"legendary", price:65000,      collect:0.80, prod:70},
+  {id:"legend",   name:"전설 표창",   face:"🔱", rarity:"mythic",    price:450000,     collect:1.50, prod:320},
+  {id:"obsidian", name:"흑요석 표창", face:"🟣", rarity:"ancient",   price:3000000,    collect:2.50, prod:1400},
+  {id:"flame",    name:"화염 표창",   face:"🔥", rarity:"ancient",   price:20000000,   collect:4.00, prod:6500},
+  {id:"thunder",  name:"뇌전 표창",   face:"⚡", rarity:"celestial", price:140000000,  collect:7.00, prod:28000},
+  {id:"celestial",name:"천상 표창",   face:"🌟", rarity:"celestial", price:900000000,  collect:12.0, prod:130000},
+  {id:"frost",    name:"서리 표창",   face:"❄️", rarity:"divine",    price:6e9,        collect:20.0, prod:650000},
+  {id:"venom",    name:"독 표창",     face:"🐍", rarity:"divine",    price:4e10,       collect:32.0, prod:3.2e6},
+  {id:"sun",      name:"태양 표창",   face:"☀️", rarity:"divine",    price:2.6e11,     collect:55.0, prod:1.6e7},
+  {id:"void",     name:"공허 표창",   face:"🕳️", rarity:"void",      price:1.7e12,     collect:100.0, prod:8e7},
+  {id:"chrono",   name:"시공 표창",   face:"⏳", rarity:"chrono",    price:1.1e13,     collect:180.0, prod:4e8},
+  {id:"chaos",    name:"혼돈 표창",   face:"🌀", rarity:"chaos",     price:7e13,       collect:320.0, prod:2e9},
+  {id:"genesis",  name:"창세 표창",   face:"✨", rarity:"genesis",   price:4.5e14,     collect:600.0, prod:1e10},
+  {id:"infinity", name:"무극 표창",   face:"♾️", rarity:"infinity",  price:3e15,       collect:1200.0, prod:5e10},
+];
+
+/* =========================================================================
+   특성 & 마법부여 시스템
+   ========================================================================= */
+
+/* ---------- 표창 특성 (보유 시 전투에 합산 적용) ----------
+   crit:    치명타 확률(%)
+   pierce:  관통 — 동시에 때리는 적 수 보너스
+   vamp:    흡혈 — 공격 시 표창력 회복 비율
+   bossDmg: 보스 추가 데미지(%)
+   gold:    전투 코인 획득 보너스(%)                                     */
+const SHURIKEN_TRAITS = {
+  fist:     {name:"무(無)",       crit:0,  pierce:0, vamp:0,    bossDmg:0,  gold:0},
+  wood:     {name:"질김",         crit:2,  pierce:0, vamp:0,    bossDmg:0,  gold:2},
+  iron:     {name:"단단함",       crit:3,  pierce:0, vamp:0,    bossDmg:2,  gold:2},
+  steel:    {name:"예리함",       crit:6,  pierce:0, vamp:0,    bossDmg:4,  gold:0},
+  gold:     {name:"황금손",       crit:4,  pierce:0, vamp:0,    bossDmg:0,  gold:15},
+  diamond:  {name:"광휘",         crit:10, pierce:1, vamp:0,    bossDmg:6,  gold:5},
+  legend:   {name:"전설의 일격",  crit:15, pierce:1, vamp:0,    bossDmg:12, gold:8},
+  obsidian: {name:"흑요의 저주",  crit:12, pierce:1, vamp:3,    bossDmg:10, gold:5},
+  flame:    {name:"작열",         crit:14, pierce:2, vamp:0,    bossDmg:18, gold:5},
+  thunder:  {name:"감전",         crit:20, pierce:2, vamp:0,    bossDmg:10, gold:8},
+  celestial:{name:"천상의 가호",  crit:18, pierce:2, vamp:5,    bossDmg:14, gold:12},
+  frost:    {name:"빙결",         crit:16, pierce:3, vamp:0,    bossDmg:12, gold:8},
+  venom:    {name:"맹독",         crit:14, pierce:2, vamp:8,    bossDmg:20, gold:6},
+  sun:      {name:"태양의 분노",  crit:22, pierce:3, vamp:0,    bossDmg:22, gold:10},
+  void:     {name:"공허 흡수",    crit:20, pierce:3, vamp:12,   bossDmg:18, gold:10},
+  chrono:   {name:"시간 왜곡",    crit:25, pierce:4, vamp:8,    bossDmg:16, gold:15},
+  chaos:    {name:"혼돈의 일격",  crit:30, pierce:4, vamp:6,    bossDmg:30, gold:12},
+  genesis:  {name:"창세의 빛",    crit:28, pierce:5, vamp:15,   bossDmg:25, gold:20},
+  infinity: {name:"무극",         crit:35, pierce:6, vamp:20,   bossDmg:40, gold:25},
+};
+// 절차생성 표창(genN)은 id 해시로 특성 자동 부여
+function traitOf(id){
+  if(SHURIKEN_TRAITS[id]) return SHURIKEN_TRAITS[id];
+  // gen 표창: 번호 기반으로 완만한 특성 생성
+  const n = parseInt((id||"").replace("gen",""))||0;
+  return {
+    name:"고대 비술",
+    crit: 8 + (n%18),
+    pierce: 1 + Math.floor(n/25),
+    vamp: (n%5),
+    bossDmg: 6 + (n%20),
+    gold: 4 + (n%12),
+  };
+}
+// 보유한 모든 표창 특성 합산
+function totalTraits(){
+  const t = {crit:0, pierce:0, vamp:0, bossDmg:0, gold:0};
+  SHURIKENS.forEach(sk=>{
+    if(S.owned[sk.id]){
+      const tr = traitOf(sk.id);
+      t.crit += tr.crit; t.pierce += tr.pierce; t.vamp += tr.vamp;
+      t.bossDmg += tr.bossDmg; t.gold += tr.gold;
+    }
+  });
+  // 인챈트 보너스 합산
+  const e = enchantTotals();
+  t.crit += e.crit; t.bossDmg += e.dmg; t.gold += e.gold;
+  t.crit = Math.min(t.crit, 80);   // 치명타 확률 상한 80%
+  return t;
+}
+
+/* ---------- 보스 특성 (보스 스테이지마다 순환 배정) ---------- */
+const BOSS_TRAITS = [
+  {key:"none",   name:"무특성",   desc:"특별한 능력이 없다",                  icon:"—"},
+  {key:"shield", name:"보호막",   desc:"받는 피해 30% 감소",                  icon:"🛡"},
+  {key:"regen",  name:"재생",     desc:"초당 최대체력 2% 회복",               icon:"💚"},
+  {key:"rage",   name:"분노",     desc:"체력이 낮을수록 진군 속도 증가",      icon:"🔥"},
+  {key:"thorns", name:"가시",     desc:"공격 시 표창력 일부 반사 소모",       icon:"🌵"},
+  {key:"swift",  name:"신속",     desc:"진군 속도 +50%",                      icon:"💨"},
+  {key:"tough",  name:"강철피부", desc:"최대 체력 +80%",                      icon:"🪨"},
+];
+function bossTraitFor(stage){
+  // 5,10,15... 보스마다 다른 특성 (5스테이지=index0은 무특성으로 쉽게)
+  const idx = Math.floor(stage/5);
+  return BOSS_TRAITS[idx % BOSS_TRAITS.length];
+}
+
+/* ---------- 마법부여(인챈트) ----------
+   현재 선택 표창에 부여되는 게 아니라, 계정 전역 인챈트 슬롯(최대 6)에 누적.
+   각 인챈트는 종류와 등급(1~5)을 가짐.                                    */
+const ENCHANT_TYPES = [
+  {key:"power",  name:"위력 부여",   icon:"⚔", desc:"던지기·공격력"},
+  {key:"crit",   name:"치명 부여",   icon:"🎯", desc:"치명타 확률"},
+  {key:"gold",   name:"황금 부여",   icon:"💰", desc:"코인 획득"},
+  {key:"dmg",    name:"파괴 부여",   icon:"💥", desc:"적 추가 피해"},
+  {key:"auto",   name:"질풍 부여",   icon:"🌀", desc:"자동 생산"},
+];
+const ENCHANT_COST = 5000;   // 1회 부여 비용(코인)
+const MAX_ENCHANTS = 6;
+// 인챈트 등급별 수치
+function enchantValue(type, grade){
+  switch(type){
+    case "power": return grade*0.15;   // 던지기 위력 +15%/등급
+    case "crit":  return grade*4;      // 치명타 +4%/등급
+    case "gold":  return grade*8;      // 코인 +8%/등급
+    case "dmg":   return grade*10;     // 적 피해 +10%/등급
+    case "auto":  return grade*0.12;   // 자동생산 +12%/등급
+  }
+  return 0;
+}
+// 전체 인챈트 효과 합산
+function enchantTotals(){
+  const t = {power:0, crit:0, gold:0, dmg:0, auto:0};
+  (S.enchants||[]).forEach(e=>{ t[e.type] += enchantValue(e.type, e.grade); });
+  return t;
+}
+
+/* ---------- 희귀도 정의 ---------- */
+const RARITY = {
+  common:    {name:"Common",    color:"var(--r-common)"},
+  rare:      {name:"Rare",      color:"var(--r-rare)"},
+  epic:      {name:"Epic",      color:"var(--r-epic)"},
+  legendary: {name:"Legendary", color:"var(--r-legendary)"},
+  mythic:    {name:"Mythic",    color:"var(--r-mythic)"},
+  ancient:   {name:"Ancient",   color:"var(--r-ancient)"},
+  celestial: {name:"Celestial", color:"var(--r-celestial)"},
+  divine:    {name:"Divine",    color:"var(--r-divine)"},
+  void:      {name:"Void",      color:"var(--r-void)"},
+  chrono:    {name:"Chrono",    color:"var(--r-chrono)"},
+  chaos:     {name:"Chaos",     color:"var(--r-chaos)"},
+  genesis:   {name:"Genesis",   color:"var(--r-genesis)"},
+  infinity:  {name:"Infinity",  color:"var(--r-infinity)"},
+};
+
+/* ---------- 강화 항목 정의 ----------
+   base:  기본 비용(표창력),  growth: 레벨당 비용 증가율
+   effect: 레벨당 효과량,  type: power(던지기) / auto(자동) / coin(코인획득)  */
+const UPGRADES = [
+  {id:"sharp",  name:"표창 연마",     ic:"🗡️", type:"power", desc:"던질 때 표창력 +",     base:15,   growth:1.15, effect:1},
+  {id:"arm",    name:"팔 단련",       ic:"💪", type:"power", desc:"던지기 위력 ×1.0 → 추가", base:120,  growth:1.22, effect:0.5},
+  {id:"auto",   name:"자동 투척기",   ic:"🤖", type:"auto",  desc:"초당 자동 생산 +",      base:80,   growth:1.18, effect:1},
+  {id:"factory",name:"표창 공방",     ic:"🏭", type:"auto",  desc:"초당 자동 생산 +",      base:2000, growth:1.20, effect:15},
+  {id:"trade",  name:"교역 수완",     ic:"💰", type:"coin",  desc:"표창력→코인 환전 효율 +", base:300,  growth:1.25, effect:0.1},
+];
+
+/* ---------- 업적 정의 ---------- */
+const ACHIEVEMENTS = [
+  {id:"first",  ic:"🎯", t:"첫 표창",        d:"표창을 처음 던지다",          chk:s=>s.totalThrows>=1,        reward:()=>({coin:20})},
+  {id:"t100",   ic:"💯", t:"백발백중",        d:"표창 100번 던지기",           chk:s=>s.totalThrows>=100,      reward:()=>({coin:100})},
+  {id:"p10k",   ic:"⚡", t:"표창의 달인",     d:"누적 표창력 1만 달성",        chk:s=>s.totalPower>=10000,     reward:()=>({coin:500})},
+  {id:"buy1",   ic:"🛒", t:"수집의 시작",     d:"표창 1종 수집",               chk:s=>ownedCount(s)>=1,        reward:()=>({coin:200})},
+  {id:"buyAll", ic:"🏆", t:"표창 수집가",     d:"모든 표창 종류 수집",         chk:s=>ownedCount(s)>=SHURIKENS.length, reward:()=>({coin:50000})},
+  {id:"boss5",  ic:"👺", t:"도깨비 사냥꾼",   d:"보스 5회 처치",               chk:s=>s.bossKills>=5,          reward:()=>({coin:3000})},
+  {id:"reb1",   ic:"🌀", t:"새로운 시작",     d:"첫 환생 달성",                chk:s=>s.rebirths>=1,           reward:()=>({coin:10000})},
+  {id:"lvl20",  ic:"📈", t:"고수의 길",       d:"수련 레벨 20 달성",           chk:s=>s.level>=20,             reward:()=>({coin:5000})},
+];
+
+/* ---------- SVG 아트 (캐릭터 · 표창) ---------- */
+const ART_ALLIES = [
+  `<svg viewBox="0 0 40 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <!-- 그림자 --> <ellipse cx="20" cy="46" rx="11" ry="2.4" fill="rgba(0,0,0,.35)"/> <!-- 다리 --> <rect x="13" y="34" width="5.5" height="11" rx="2" fill="#2b2f3a"/> <rect x="21.5" y="34" width="5.5" height="11" rx="2" fill="#2b2f3a"/> <!-- 발 --> <rect x="11.5" y="43" width="8" height="3.5" rx="1.6" fill="#1c1c22"/> <rect x="20.5" y="43" width="8" height="3.5" rx="1.6" fill="#1c1c22"/> <!-- 몸통 --> <rect x="11" y="20" width="18" height="17" rx="6" fill="#2b2f3a"/> <!-- 가슴 띠 --> <rect x="11" y="26" width="18" height="3.4" fill="#e05d4b" opacity=".85"/> <!-- 팔 (앞으로 표창 든 자세) --> <rect x="25" y="22" width="10" height="4.6" rx="2.3" fill="#2b2f3a" transform="rotate(-18 30 24)"/> <rect x="5" y="23" width="8" height="4.4" rx="2.2" fill="#2b2f3a" transform="rotate(12 9 25)"/> <!-- 머리 (복면) --> <circle cx="20" cy="14" r="9" fill="#2b2f3a"/> <!-- 눈 띠 영역 --> <rect x="11.5" y="11.5" width="17" height="5.5" rx="2.5" fill="#0d0d12"/> <!-- 눈 --> <circle cx="17" cy="14.2" r="1.5" fill="#fff"/> <circle cx="23" cy="14.2" r="1.5" fill="#fff"/> <circle cx="17.4" cy="14.2" r=".7" fill="#111"/> <circle cx="23.4" cy="14.2" r=".7" fill="#111"/> <!-- 머리띠 --> <rect x="10.5" y="9" width="19" height="3.6" rx="1.4" fill="#c0392b"/> <!-- 머리띠 꼬리 --> <path d="M29 10 q7 -1 9 4 q-6 0 -9 -1 z" fill="#c0392b"/> </svg>`,
+  `<svg viewBox="0 0 40 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <!-- 그림자 --> <ellipse cx="20" cy="46" rx="11" ry="2.4" fill="rgba(0,0,0,.35)"/> <!-- 다리 --> <rect x="13" y="34" width="5.5" height="11" rx="2" fill="#33384a"/> <rect x="21.5" y="34" width="5.5" height="11" rx="2" fill="#33384a"/> <!-- 발 --> <rect x="11.5" y="43" width="8" height="3.5" rx="1.6" fill="#1c1c22"/> <rect x="20.5" y="43" width="8" height="3.5" rx="1.6" fill="#1c1c22"/> <!-- 몸통 --> <rect x="11" y="20" width="18" height="17" rx="6" fill="#33384a"/> <!-- 가슴 띠 --> <rect x="11" y="26" width="18" height="3.4" fill="#4a78b0" opacity=".85"/> <!-- 팔 (앞으로 표창 든 자세) --> <rect x="25" y="22" width="10" height="4.6" rx="2.3" fill="#33384a" transform="rotate(-18 30 24)"/> <rect x="5" y="23" width="8" height="4.4" rx="2.2" fill="#33384a" transform="rotate(12 9 25)"/> <!-- 머리 (복면) --> <circle cx="20" cy="14" r="9" fill="#33384a"/> <!-- 눈 띠 영역 --> <rect x="11.5" y="11.5" width="17" height="5.5" rx="2.5" fill="#0d0d12"/> <!-- 눈 --> <circle cx="17" cy="14.2" r="1.5" fill="#fff"/> <circle cx="23" cy="14.2" r="1.5" fill="#fff"/> <circle cx="17.4" cy="14.2" r=".7" fill="#111"/> <circle cx="23.4" cy="14.2" r=".7" fill="#111"/> <!-- 머리띠 --> <rect x="10.5" y="9" width="19" height="3.6" rx="1.4" fill="#2c4a6e"/> <!-- 머리띠 꼬리 --> <path d="M29 10 q7 -1 9 4 q-6 0 -9 -1 z" fill="#2c4a6e"/> </svg>`,
+  `<svg viewBox="0 0 40 48" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <!-- 그림자 --> <ellipse cx="20" cy="46" rx="11" ry="2.4" fill="rgba(0,0,0,.35)"/> <!-- 다리 --> <rect x="13" y="34" width="5.5" height="11" rx="2" fill="#2b3530"/> <rect x="21.5" y="34" width="5.5" height="11" rx="2" fill="#2b3530"/> <!-- 발 --> <rect x="11.5" y="43" width="8" height="3.5" rx="1.6" fill="#1c1c22"/> <rect x="20.5" y="43" width="8" height="3.5" rx="1.6" fill="#1c1c22"/> <!-- 몸통 --> <rect x="11" y="20" width="18" height="17" rx="6" fill="#2b3530"/> <!-- 가슴 띠 --> <rect x="11" y="26" width="18" height="3.4" fill="#5fae99" opacity=".85"/> <!-- 팔 (앞으로 표창 든 자세) --> <rect x="25" y="22" width="10" height="4.6" rx="2.3" fill="#2b3530" transform="rotate(-18 30 24)"/> <rect x="5" y="23" width="8" height="4.4" rx="2.2" fill="#2b3530" transform="rotate(12 9 25)"/> <!-- 머리 (복면) --> <circle cx="20" cy="14" r="9" fill="#2b3530"/> <!-- 눈 띠 영역 --> <rect x="11.5" y="11.5" width="17" height="5.5" rx="2.5" fill="#0d0d12"/> <!-- 눈 --> <circle cx="17" cy="14.2" r="1.5" fill="#fff"/> <circle cx="23" cy="14.2" r="1.5" fill="#fff"/> <circle cx="17.4" cy="14.2" r=".7" fill="#111"/> <circle cx="23.4" cy="14.2" r=".7" fill="#111"/> <!-- 머리띠 --> <rect x="10.5" y="9" width="19" height="3.6" rx="1.4" fill="#3a7d6c"/> <!-- 머리띠 꼬리 --> <path d="M29 10 q7 -1 9 4 q-6 0 -9 -1 z" fill="#3a7d6c"/> </svg>`,
+];
+const ART_SHURIKEN = {
+  fist: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(45 16 16)"> <path d="M16 16 L14 7 L16 4 L18 7 Z" fill="#9aa0a6"/> <path d="M16 16 L25 14 L28 16 L25 18 Z" fill="#9aa0a6"/> <path d="M16 16 L18 25 L16 28 L14 25 Z" fill="#9aa0a6"/> <path d="M16 16 L7 18 L4 16 L7 14 Z" fill="#9aa0a6"/> </g> <circle cx="16" cy="16" r="3" fill="#c9cdd2"/> <circle cx="16" cy="16" r="1" fill="#333"/> </svg>`,
+  wood: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#a9763f" stroke="#7a4f24" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#7a4f24" opacity=".5"/> </g><g transform="rotate(90 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#a9763f" stroke="#7a4f24" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#7a4f24" opacity=".5"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#a9763f" stroke="#7a4f24" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#7a4f24" opacity=".5"/> </g><g transform="rotate(270 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#a9763f" stroke="#7a4f24" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#7a4f24" opacity=".5"/> </g> <circle cx="16" cy="16" r="4.6" fill="#7a4f24"/> <circle cx="16" cy="16" r="3" fill="#caa06a"/> <circle cx="16" cy="16" r="1.2" fill="#0d0d12"/> </svg>`,
+  iron: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#8d949c" stroke="#5c636b" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#5c636b" opacity=".5"/> </g><g transform="rotate(90 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#8d949c" stroke="#5c636b" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#5c636b" opacity=".5"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#8d949c" stroke="#5c636b" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#5c636b" opacity=".5"/> </g><g transform="rotate(270 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#8d949c" stroke="#5c636b" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#5c636b" opacity=".5"/> </g> <circle cx="16" cy="16" r="4.6" fill="#5c636b"/> <circle cx="16" cy="16" r="3" fill="#b9c0c7"/> <circle cx="16" cy="16" r="1.2" fill="#0d0d12"/> </svg>`,
+  steel: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#aeb8c2" stroke="#6f7a86" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#6f7a86" opacity=".5"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#aeb8c2" stroke="#6f7a86" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#6f7a86" opacity=".5"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#aeb8c2" stroke="#6f7a86" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#6f7a86" opacity=".5"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#aeb8c2" stroke="#6f7a86" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#6f7a86" opacity=".5"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#aeb8c2" stroke="#6f7a86" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#6f7a86" opacity=".5"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#aeb8c2" stroke="#6f7a86" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#6f7a86" opacity=".5"/> </g> <circle cx="16" cy="16" r="4.6" fill="#6f7a86"/> <circle cx="16" cy="16" r="3" fill="#dfe6ec"/> <circle cx="16" cy="16" r="1.2" fill="#0d0d12"/> </svg>`,
+  gold: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e8c34a" stroke="#a87f17" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a87f17" opacity=".5"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e8c34a" stroke="#a87f17" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a87f17" opacity=".5"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e8c34a" stroke="#a87f17" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a87f17" opacity=".5"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e8c34a" stroke="#a87f17" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a87f17" opacity=".5"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e8c34a" stroke="#a87f17" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a87f17" opacity=".5"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e8c34a" stroke="#a87f17" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a87f17" opacity=".5"/> </g> <circle cx="16" cy="16" r="4.6" fill="#a87f17"/> <circle cx="16" cy="16" r="3" fill="#fff0b0"/> <circle cx="16" cy="16" r="1.2" fill="#0d0d12"/> <circle cx="16" cy="16" r="7" fill="none" stroke="#fff0b0" stroke-width=".5" opacity=".6"/> </svg>`,
+  diamond: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#7fd6e8" stroke="#3b9fc0" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#3b9fc0" opacity=".5"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#7fd6e8" stroke="#3b9fc0" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#3b9fc0" opacity=".5"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#7fd6e8" stroke="#3b9fc0" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#3b9fc0" opacity=".5"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#7fd6e8" stroke="#3b9fc0" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#3b9fc0" opacity=".5"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#7fd6e8" stroke="#3b9fc0" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#3b9fc0" opacity=".5"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#7fd6e8" stroke="#3b9fc0" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#3b9fc0" opacity=".5"/> </g> <circle cx="16" cy="16" r="4.6" fill="#3b9fc0"/> <circle cx="16" cy="16" r="3" fill="#d6f6ff"/> <circle cx="16" cy="16" r="1.2" fill="#0d0d12"/> <circle cx="16" cy="16" r="8" fill="none" stroke="#d6f6ff" stroke-width=".6" opacity=".7"/> </svg>`,
+  legend: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(45 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(90 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(135 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(225 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(270 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g><g transform="rotate(315 16 16)"> <path d="M16 16 L13 6 L16 2 L19 6 Z" fill="#e0517a" stroke="#a01f4a" stroke-width=".7"/> <path d="M16 4 L17.4 7 L16 9 L14.6 7 Z" fill="#a01f4a" opacity=".5"/> </g> <circle cx="16" cy="16" r="4.6" fill="#a01f4a"/> <circle cx="16" cy="16" r="3" fill="#ffd0e0"/> <circle cx="16" cy="16" r="1.2" fill="#0d0d12"/> <circle cx="16" cy="16" r="8.5" fill="none" stroke="#ffd0e0" stroke-width=".7" opacity=".8"/> <circle cx="16" cy="16" r="10.5" fill="none" stroke="#e0517a" stroke-width=".5" opacity=".4"/> </svg>`,
+  obsidian: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#2a2235" stroke="#5b4a73" stroke-width=".6"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#2a2235" stroke="#5b4a73" stroke-width=".6"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#2a2235" stroke="#5b4a73" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#2a2235" stroke="#5b4a73" stroke-width=".6"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#2a2235" stroke="#5b4a73" stroke-width=".6"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#2a2235" stroke="#5b4a73" stroke-width=".6"/> </g> <g transform="rotate(30 16 16)"><g transform="rotate(0 16 16)"> <path d="M16 16 L13.8 9 L16 5 L18.2 9 Z" fill="#3a2f4a" stroke="#6b5a85" stroke-width=".6"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L13.8 9 L16 5 L18.2 9 Z" fill="#3a2f4a" stroke="#6b5a85" stroke-width=".6"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L13.8 9 L16 5 L18.2 9 Z" fill="#3a2f4a" stroke="#6b5a85" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13.8 9 L16 5 L18.2 9 Z" fill="#3a2f4a" stroke="#6b5a85" stroke-width=".6"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L13.8 9 L16 5 L18.2 9 Z" fill="#3a2f4a" stroke="#6b5a85" stroke-width=".6"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L13.8 9 L16 5 L18.2 9 Z" fill="#3a2f4a" stroke="#6b5a85" stroke-width=".6"/> </g></g> <circle cx="16" cy="16" r="5" fill="#5b4a73"/> <circle cx="16" cy="16" r="3.4" fill="#2a2235"/> <path d="M16 13 L17 16 L16 19 L15 16 Z" fill="#b18fe0"/> <circle cx="16" cy="16" r="1" fill="#e0c8ff"/> </svg>`,
+  flame: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#c0392b" stroke="#7a1c14" stroke-width=".6"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#c0392b" stroke="#7a1c14" stroke-width=".6"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#c0392b" stroke="#7a1c14" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#c0392b" stroke="#7a1c14" stroke-width=".6"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#c0392b" stroke="#7a1c14" stroke-width=".6"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#c0392b" stroke="#7a1c14" stroke-width=".6"/> </g> <g transform="rotate(30 16 16)"> <g transform="rotate(0 16 16)"> <path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#e8631f" stroke="#a83d12" stroke-width=".6"/> </g><g transform="rotate(60 16 16)"> <path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#e8631f" stroke="#a83d12" stroke-width=".6"/> </g><g transform="rotate(120 16 16)"> <path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#e8631f" stroke="#a83d12" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#e8631f" stroke="#a83d12" stroke-width=".6"/> </g><g transform="rotate(240 16 16)"> <path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#e8631f" stroke="#a83d12" stroke-width=".6"/> </g><g transform="rotate(300 16 16)"> <path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#e8631f" stroke="#a83d12" stroke-width=".6"/> </g> </g> <circle cx="16" cy="16" r="5" fill="#7a1c14"/> <circle cx="16" cy="16" r="3.6" fill="#e8631f"/> <path d="M16 13 q2 2 0 4 q-2 -1 -1 -2 q-1 0 1 -2z" fill="#ffd24a"/> <circle cx="16" cy="16.4" r="1" fill="#fff0b0"/> </svg>`,
+  thunder: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <circle cx="16" cy="16" r="14" fill="none" stroke="#7ad0ff" stroke-width=".6" opacity=".5" stroke-dasharray="2 2"/> <g transform="rotate(0 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(45 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(90 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(135 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(225 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(270 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g><g transform="rotate(315 16 16)"> <path d="M16 16 L13.4 6 L16 2 L18.6 6 Z" fill="#cfe9ff" stroke="#4a90c0" stroke-width=".6"/> </g> <circle cx="16" cy="16" r="5" fill="#2c5a8e"/> <circle cx="16" cy="16" r="3.6" fill="#9fd4ff"/> <path d="M16.5 13 L14 16.4 L16 16.4 L15 19 L18 15.4 L16 15.4 Z" fill="#fffae0"/> </svg>`,
+  celestial: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <circle cx="16" cy="16" r="15" fill="none" stroke="#ffe8a0" stroke-width=".7" opacity=".55"/> <circle cx="16" cy="16" r="12.5" fill="none" stroke="#fff6d8" stroke-width=".5" opacity=".4"/> <g transform="rotate(0 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(45 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(90 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(135 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(225 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(270 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g><g transform="rotate(315 16 16)"> <path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#f0d060" stroke="#b8901c" stroke-width=".6"/> </g> <g transform="rotate(22.5 16 16)"><g transform="rotate(0 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(45 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(90 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(135 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(180 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(225 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(270 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g><g transform="rotate(315 16 16)"> <path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#fff0b0" stroke="#d4a832" stroke-width=".6"/> </g></g> <circle cx="16" cy="16" r="5.2" fill="#b8901c"/> <circle cx="16" cy="16" r="3.6" fill="#fff6d8"/> <path d="M16 12.5 L17 15 L19.5 15 L17.5 16.7 L18.3 19.2 L16 17.7 L13.7 19.2 L14.5 16.7 L12.5 15 L15 15 Z" fill="#fffbe8"/> </svg>`,
+  frost: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <circle cx="16" cy="16" r="14" fill="none" stroke="#bfe9ff" stroke-width=".5" opacity=".5"/> <g transform="rotate(0 16 16)"><path d="M16 16 L12.8 5 L16 1 L19.2 5 Z" fill="#cdeeff" stroke="#6fb4d8" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L12.8 5 L16 1 L19.2 5 Z" fill="#cdeeff" stroke="#6fb4d8" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L12.8 5 L16 1 L19.2 5 Z" fill="#cdeeff" stroke="#6fb4d8" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L12.8 5 L16 1 L19.2 5 Z" fill="#cdeeff" stroke="#6fb4d8" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L12.8 5 L16 1 L19.2 5 Z" fill="#cdeeff" stroke="#6fb4d8" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L12.8 5 L16 1 L19.2 5 Z" fill="#cdeeff" stroke="#6fb4d8" stroke-width=".6"/></g> <g transform="rotate(30 16 16)"><g transform="rotate(0 16 16)"><path d="M16 16 L14.4 11 L16 7 L17.6 11 Z" fill="#eaf8ff" stroke="#9fd0ea" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L14.4 11 L16 7 L17.6 11 Z" fill="#eaf8ff" stroke="#9fd0ea" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L14.4 11 L16 7 L17.6 11 Z" fill="#eaf8ff" stroke="#9fd0ea" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L14.4 11 L16 7 L17.6 11 Z" fill="#eaf8ff" stroke="#9fd0ea" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L14.4 11 L16 7 L17.6 11 Z" fill="#eaf8ff" stroke="#9fd0ea" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L14.4 11 L16 7 L17.6 11 Z" fill="#eaf8ff" stroke="#9fd0ea" stroke-width=".6"/></g></g> <circle cx="16" cy="16" r="5" fill="#6fb4d8"/> <circle cx="16" cy="16" r="3.4" fill="#f0fbff"/> <path d="M16 12 L16 20 M12.5 14 L19.5 18 M12.5 18 L19.5 14" stroke="#6fb4d8" stroke-width="1"/> </svg>`,
+  venom: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#5fae3a" stroke="#2f6b18" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#5fae3a" stroke="#2f6b18" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#5fae3a" stroke="#2f6b18" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#5fae3a" stroke="#2f6b18" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#5fae3a" stroke="#2f6b18" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#5fae3a" stroke="#2f6b18" stroke-width=".6"/></g> <g transform="rotate(30 16 16)"><g transform="rotate(0 16 16)"><path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#8ed44a" stroke="#4a8a20" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#8ed44a" stroke="#4a8a20" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#8ed44a" stroke="#4a8a20" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#8ed44a" stroke="#4a8a20" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#8ed44a" stroke="#4a8a20" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L14 10 L16 6 L18 10 Z" fill="#8ed44a" stroke="#4a8a20" stroke-width=".6"/></g></g> <circle cx="16" cy="16" r="5" fill="#2f6b18"/> <circle cx="16" cy="16" r="3.6" fill="#a8e85a"/> <circle cx="14.6" cy="14.6" r="1.2" fill="#d8ff8a"/> <circle cx="17.6" cy="17" r=".8" fill="#d8ff8a"/> </svg>`,
+  sun: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <circle cx="16" cy="16" r="15" fill="none" stroke="#ffd24a" stroke-width=".6" opacity=".5"/> <g transform="rotate(0 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(30 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(90 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(150 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(210 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(270 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g><g transform="rotate(330 16 16)"><path d="M16 16 L14.2 5 L16 1 L17.8 5 Z" fill="#ffb01f" stroke="#c97e0c" stroke-width=".6"/></g> <circle cx="16" cy="16" r="6.5" fill="#e8631f"/> <circle cx="16" cy="16" r="5" fill="#ffd24a"/> <circle cx="16" cy="16" r="2.6" fill="#fff6d0"/> </svg>`,
+  void: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <circle cx="16" cy="16" r="15" fill="none" stroke="#b07cff" stroke-width=".7" opacity=".6"/> <circle cx="16" cy="16" r="13" fill="none" stroke="#e0b8ff" stroke-width=".4" opacity=".4"/> <g transform="rotate(0 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(45 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(90 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(135 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(225 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(270 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g><g transform="rotate(315 16 16)"><path d="M16 16 L12.6 5 L16 1 L19.4 5 Z" fill="#241040" stroke="#7a3fd0" stroke-width=".6"/></g> <g transform="rotate(22.5 16 16)"><g transform="rotate(0 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(45 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(90 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(135 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(225 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(270 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g><g transform="rotate(315 16 16)"><path d="M16 16 L14.2 11 L16 7 L17.8 11 Z" fill="#3a1a66" stroke="#9a5ff0" stroke-width=".6"/></g></g> <circle cx="16" cy="16" r="5.6" fill="#1a0830"/> <circle cx="16" cy="16" r="5.6" fill="none" stroke="#b07cff" stroke-width="1" opacity=".8"/> <circle cx="16" cy="16" r="2" fill="#160626"/> <circle cx="14.8" cy="14.8" r=".8" fill="#d8b0ff" opacity=".7"/> </svg>`,
+  chrono: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <circle cx="16" cy="16" r="14.5" fill="none" stroke="#3fd0c0" stroke-width=".6" opacity=".5" stroke-dasharray="1.5 2.5"/> <g transform="rotate(0 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(30 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(90 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(150 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(210 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(270 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g><g transform="rotate(330 16 16)"><path d="M16 16 L14 6 L16 2 L18 6 Z" fill="#2a9b96" stroke="#15605c" stroke-width=".6"/></g> <circle cx="16" cy="16" r="6.5" fill="#15605c"/> <circle cx="16" cy="16" r="5" fill="#6fe0d4"/> <circle cx="16" cy="16" r="5" fill="none" stroke="#0d3a38" stroke-width=".5"/> <path d="M16 16 L16 12 M16 16 L19 17" stroke="#0d3a38" stroke-width="1" stroke-linecap="round"/> <circle cx="16" cy="16" r="1" fill="#0d3a38"/> </svg>`,
+  chaos: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <g transform="rotate(0 16 16)"><path d="M16 16 L12.4 5 L16 1 L19.6 5 Z" fill="#8a1a2a" stroke="#4a0a14" stroke-width=".6"/></g><g transform="rotate(72 16 16)"><path d="M16 16 L12.4 5 L16 1 L19.6 5 Z" fill="#8a1a2a" stroke="#4a0a14" stroke-width=".6"/></g><g transform="rotate(144 16 16)"><path d="M16 16 L12.4 5 L16 1 L19.6 5 Z" fill="#8a1a2a" stroke="#4a0a14" stroke-width=".6"/></g><g transform="rotate(216 16 16)"><path d="M16 16 L12.4 5 L16 1 L19.6 5 Z" fill="#8a1a2a" stroke="#4a0a14" stroke-width=".6"/></g><g transform="rotate(288 16 16)"><path d="M16 16 L12.4 5 L16 1 L19.6 5 Z" fill="#8a1a2a" stroke="#4a0a14" stroke-width=".6"/></g> <g transform="rotate(36 16 16)"><g transform="rotate(0 16 16)"><path d="M16 16 L13.6 10 L16 6 L18.4 10 Z" fill="#d4342a" stroke="#7a1410" stroke-width=".6"/></g><g transform="rotate(72 16 16)"><path d="M16 16 L13.6 10 L16 6 L18.4 10 Z" fill="#d4342a" stroke="#7a1410" stroke-width=".6"/></g><g transform="rotate(144 16 16)"><path d="M16 16 L13.6 10 L16 6 L18.4 10 Z" fill="#d4342a" stroke="#7a1410" stroke-width=".6"/></g><g transform="rotate(216 16 16)"><path d="M16 16 L13.6 10 L16 6 L18.4 10 Z" fill="#d4342a" stroke="#7a1410" stroke-width=".6"/></g><g transform="rotate(288 16 16)"><path d="M16 16 L13.6 10 L16 6 L18.4 10 Z" fill="#d4342a" stroke="#7a1410" stroke-width=".6"/></g></g> <circle cx="16" cy="16" r="5.4" fill="#160608"/> <circle cx="16" cy="16" r="3.8" fill="#e8421f"/> <path d="M16 12.5 L14.5 16 L16.5 16 L15.5 19.5 L18 15 L16 15z" fill="#ffd24a"/> <circle cx="16" cy="16" r="9" fill="none" stroke="#e8421f" stroke-width=".5" opacity=".4" stroke-dasharray="3 2"/> </svg>`,
+  genesis: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <defs><linearGradient id="gen_genesis" x1="0" y1="0" x2="1" y2="1"> <stop offset="0" stop-color="#ff6ec7"/><stop offset=".5" stop-color="#7c5cff"/><stop offset="1" stop-color="#3fd0ff"/> </linearGradient></defs> <circle cx="16" cy="16" r="15" fill="none" stroke="url(#gen_genesis)" stroke-width=".8" opacity=".6"/> <circle cx="16" cy="16" r="12.5" fill="none" stroke="#ffffff" stroke-width=".4" opacity=".4"/> <g transform="rotate(0 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(36 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(72 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(108 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(144 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(216 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(252 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(288 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g><g transform="rotate(324 16 16)"><path d="M16 16 L13.4 5 L16 1 L18.6 5 Z" fill="url(#gen_genesis)" stroke="#5a3fb0" stroke-width=".6"/></g> <circle cx="16" cy="16" r="5.6" fill="#3a2a6a"/> <circle cx="16" cy="16" r="4" fill="#ffffff"/> <circle cx="16" cy="16" r="2" fill="#cfe0ff"/> </svg>`,
+  infinity: `<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <defs><radialGradient id="inf_infinity" cx="50%" cy="50%" r="50%"> <stop offset="0" stop-color="#fff6d0"/><stop offset=".6" stop-color="#e8b020"/><stop offset="1" stop-color="#7a4f00"/> </radialGradient></defs> <circle cx="16" cy="16" r="15.2" fill="none" stroke="#ffe27a" stroke-width=".9" opacity=".7"/> <circle cx="16" cy="16" r="13" fill="none" stroke="#fff" stroke-width=".4" opacity=".5"/> <g transform="rotate(0 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(30 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(90 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(150 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(210 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(270 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g><g transform="rotate(330 16 16)"><path d="M16 16 L13.6 4.5 L16 0.5 L18.4 4.5 Z" fill="#1a1208" stroke="#e8b020" stroke-width=".6"/></g> <g transform="rotate(15 16 16)"><g transform="rotate(0 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(30 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(60 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(90 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(120 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(150 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(180 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(210 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(240 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(270 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(300 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g><g transform="rotate(330 16 16)"><path d="M16 16 L14.6 11 L16 7 L17.4 11 Z" fill="url(#inf_infinity)" stroke="#a87010" stroke-width=".6"/></g></g> <circle cx="16" cy="16" r="6" fill="#0d0a04"/> <circle cx="16" cy="16" r="6" fill="none" stroke="url(#inf_infinity)" stroke-width="1.2"/> <path d="M13.4 16 a1.6 1.6 0 1 1 2.6 0 a1.6 1.6 0 1 0 2.6 0" fill="none" stroke="#ffe27a" stroke-width="1" stroke-linecap="round"/> </svg>`,
+};
+
+/* =========================================================================
+   절차적 표창 생성기 — 108종을 자동 생성해 SHURIKENS / ART_SHURIKEN 에 등록
+   기존 손그림 18종 뒤에 이어 붙으며, 가격·보너스는 등급에 따라 지수적으로 상승.
+   ========================================================================= */
+(function generateShurikens(){
+  // 색 테마: [메인, 테두리, 코어밝음]
+  const THEMES = [
+    {nm:"비취",  c:["#3aa37a","#1e6b4e","#8fe6c0"]}, {nm:"홍옥",  c:["#d63a4a","#8a1420","#ffb0b8"]},
+    {nm:"청옥",  c:["#3a6ad6","#1a3a8a","#a8c4ff"]}, {nm:"자수정",c:["#9a4ad6","#5a1a8a","#d8a8ff"]},
+    {nm:"호박",  c:["#e0922a","#9a5a10","#ffd68a"]}, {nm:"흑요",  c:["#3a3540","#15121a","#7a7088"]},
+    {nm:"진주",  c:["#dfe3ea","#9aa0ac","#ffffff"]}, {nm:"산호",  c:["#e0623a","#9a3010","#ffb89a"]},
+    {nm:"청록",  c:["#1aa3a3","#0a5a5a","#8af0f0"]}, {nm:"장미",  c:["#e04a8a","#9a1450","#ffb0d0"]},
+    {nm:"라임",  c:["#7ac02a","#3a6b10","#d0f08a"]}, {nm:"하늘",  c:["#2ab0e0","#0a6090","#a0e0ff"]},
+    {nm:"자두",  c:["#7a4ab0","#3a1a6a","#c0a0e8"]}, {nm:"황금",  c:["#e8c34a","#a87f17","#fff0b0"]},
+    {nm:"백은",  c:["#b8c0c8","#6f7a86","#eef2f6"]}, {nm:"진홍",  c:["#b01a2a","#600810","#e88090"]},
+    {nm:"숲",    c:["#2a8a4a","#0a4a20","#8ad6a0"]}, {nm:"남보라",c:["#4a3ab0","#1a1060","#a0a0e8"]},
+    {nm:"모래",  c:["#c0a060","#806030","#e8d0a0"]}, {nm:"얼음",  c:["#7ad0e8","#3a90b0","#d0f8ff"]},
+  ];
+  const PREFIX = ["연마된","예리한","고대","정련","비전","신속","파멸","수호","질풍","맹화",
+                  "혹한","뇌명","월광","일광","심연","성스러운","저주받은","폭풍","대지","천공",
+                  "황혼","여명","무상","불멸","환영"];
+  // 생성 표창에 순환 배정할 희귀도 (이미 RARITY/glowMap/order/뽑기표에 존재하는 키만 사용)
+  const RARS = ["common","rare","epic","legendary","mythic","ancient","celestial","divine","void","chrono","chaos","genesis","infinity"];
+
+  function bladeShape(style,w,len){
+    switch(style){
+      case 1: return `M16 16 L${(16-w).toFixed(1)} ${(16-len+5).toFixed(1)} Q16 ${(16-len-1).toFixed(1)} ${(16+w).toFixed(1)} ${(16-len+5).toFixed(1)} L${(16+w-0.6).toFixed(1)} ${(16-len+7).toFixed(1)} Z`;
+      case 2: return `M16 16 Q${(16-w-1).toFixed(1)} ${(16-len+6).toFixed(1)} 16 ${(16-len).toFixed(1)} Q${(16+w+1).toFixed(1)} ${(16-len+6).toFixed(1)} 16 16 Z`;
+      case 3: return `M16 16 L${(16-w-1).toFixed(1)} ${(16-len+6).toFixed(1)} L16 ${(16-len).toFixed(1)} L${(16+w+1).toFixed(1)} ${(16-len+6).toFixed(1)} Z`;
+      case 4: return `M16 16 L${(16-w*0.6).toFixed(1)} ${(16-len+4).toFixed(1)} L16 ${(16-len).toFixed(1)} L${(16+w*0.6).toFixed(1)} ${(16-len+4).toFixed(1)} Z`;
+      default:return `M16 16 L${(16-w).toFixed(1)} ${(16-len+4).toFixed(1)} L16 ${(16-len).toFixed(1)} L${(16+w).toFixed(1)} ${(16-len+4).toFixed(1)} Z`;
+    }
+  }
+  function blades(n,fill,edge,len,w,style){
+    let e="";
+    for(let i=0;i<n;i++){
+      const a=((360/n)*i).toFixed(1);
+      e+=`<g transform="rotate(${a} 16 16)"><path d="${bladeShape(style,w,len)}" fill="${fill}" stroke="${edge}" stroke-width=".6"/></g>`;
+    }
+    return e;
+  }
+  function core(style,c){
+    const [main,edge,bright]=c;
+    switch(style){
+      case 1: return `<circle cx="16" cy="16" r="5" fill="${edge}"/><path d="M16 11 L20 16 L16 21 L12 16 Z" fill="${bright}"/><path d="M16 13 L18 16 L16 19 L14 16 Z" fill="${main}"/>`;
+      case 2: return `<circle cx="16" cy="16" r="5" fill="${edge}"/><path d="M16 11.5 L17.1 14.5 L20.2 14.5 L17.7 16.5 L18.6 19.5 L16 17.6 L13.4 19.5 L14.3 16.5 L11.8 14.5 L14.9 14.5 Z" fill="${bright}"/>`;
+      case 3: return `<circle cx="16" cy="16" r="5" fill="${edge}"/><circle cx="16" cy="16" r="3.4" fill="${bright}"/><circle cx="16" cy="16" r="1.6" fill="${edge}"/>`;
+      default:return `<circle cx="16" cy="16" r="4.6" fill="${edge}"/><circle cx="16" cy="16" r="3" fill="${bright}"/><circle cx="16" cy="16" r="1.2" fill="#0d0d12"/>`;
+    }
+  }
+  function ring(style,c){
+    const [main,edge,bright]=c;
+    switch(style){
+      case 1: return `<circle cx="16" cy="16" r="8" fill="none" stroke="${bright}" stroke-width=".5" opacity=".6"/>`;
+      case 2: return `<circle cx="16" cy="16" r="9" fill="none" stroke="${main}" stroke-width=".6" opacity=".5" stroke-dasharray="2 2"/>`;
+      case 3: return `<circle cx="16" cy="16" r="8.5" fill="none" stroke="${bright}" stroke-width=".7" opacity=".7"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="${main}" stroke-width=".4" opacity=".35"/>`;
+      default:return ``;
+    }
+  }
+  function makeSVG(seed){
+    const theme=THEMES[seed%THEMES.length], [main,edge,bright]=theme.c;
+    const n=[4,5,6,8][(Math.floor(seed/3))%4];
+    const bs=(Math.floor(seed/7))%5, cs=(Math.floor(seed/11))%4, rs=(Math.floor(seed/5))%4;
+    const inner=(seed%2===0), len=14+(seed%3), w=2.6+((seed%4)*0.4);
+    let svg=`<svg viewBox="0 0 32 32" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">`;
+    svg+=ring(rs,theme.c)+blades(n,main,edge,len,w,bs);
+    if(inner){ const off=(180/n).toFixed(1); svg+=`<g transform="rotate(${off} 16 16)">`+blades(n,bright,edge,len*0.62,w*0.6,bs)+`</g>`; }
+    svg+=core(cs,theme.c)+`</svg>`;
+    return svg;
+  }
+
+  // 마지막 손그림 표창의 가격/보너스를 기준점으로 이어서 상승
+  const last = SHURIKENS[SHURIKENS.length-1];
+  let price = last.price, collect = last.collect, prod = last.prod;
+  const COUNT = 108;
+  for(let i=0;i<COUNT;i++){
+    // 등급 점프(매 단계 강해짐)
+    // 가격은 가파르게(비싸짐), 생산·수집 보너스는 완만하게 → 후반에도 도전적
+    price   *= 1.85 + (i%5)*0.1;
+    collect *= 1.16 + (i%4)*0.03;
+    prod    *= 1.20 + (i%6)*0.03;
+    const theme=THEMES[i%THEMES.length];
+    const pre=PREFIX[(Math.floor(i/13))%PREFIX.length];
+    const id="gen"+i;
+    SHURIKENS.push({
+      id, name:`${pre} ${theme.nm} 표창`, face:"✦",
+      rarity:RARS[i%RARS.length],
+      price:Math.floor(price), collect:Math.round(collect*100)/100, prod:Math.floor(prod)
+    });
+    ART_SHURIKEN[id]=makeSVG(i);
+  }
+})();
+
+const ART_BOSS = [
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M16 12 q-4 -8 -1 -10 q3 0 4 7z" fill="#e8c34a"/> <path d="M48 12 q4 -8 1 -10 q-3 0 -4 7z" fill="#e8c34a"/> <ellipse cx="32" cy="40" rx="20" ry="18" fill="#c0392b"/> <ellipse cx="32" cy="34" rx="17" ry="15" fill="#d6473a"/> <path d="M20 30 q4 -5 9 0" stroke="#5a160f" stroke-width="2" fill="none"/> <path d="M35 30 q4 -5 9 0" stroke="#5a160f" stroke-width="2" fill="none"/> <circle cx="25" cy="33" r="3.4" fill="#fff"/><circle cx="39" cy="33" r="3.4" fill="#fff"/> <circle cx="25.5" cy="33.5" r="1.6" fill="#111"/><circle cx="39.5" cy="33.5" r="1.6" fill="#111"/> <path d="M22 44 q10 8 20 0 q-4 6 -10 6 q-6 0 -10 -6z" fill="#5a160f"/> <rect x="25" y="44" width="3" height="4" fill="#fff"/><rect x="36" y="44" width="3" height="4" fill="#fff"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <rect x="16" y="30" width="32" height="28" rx="10" fill="#23262e"/> <rect x="16" y="38" width="32" height="5" fill="#c0392b"/> <circle cx="32" cy="22" r="15" fill="#2b2f3a"/> <rect x="18" y="18" width="28" height="9" rx="4" fill="#0d0d12"/> <path d="M24 22 l5 1 l-5 1z" fill="#e05d4b"/><path d="M40 22 l-5 1 l5 1z" fill="#e05d4b"/> <rect x="17" y="13" width="30" height="5" rx="2" fill="#c0392b"/> <path d="M46 15 q9 -1 12 5 q-8 0 -12 -2z" fill="#c0392b"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <rect x="14" y="26" width="36" height="30" rx="6" fill="#6f7a86"/> <rect x="14" y="26" width="36" height="30" rx="6" fill="none" stroke="#454d56" stroke-width="2"/> <rect x="20" y="14" width="24" height="18" rx="5" fill="#8d949c"/> <rect x="24" y="20" width="6" height="5" rx="1" fill="#e8c34a"/> <rect x="34" y="20" width="6" height="5" rx="1" fill="#e8c34a"/> <rect x="22" y="30" width="20" height="3" fill="#454d56"/> <rect x="8" y="30" width="8" height="20" rx="3" fill="#6f7a86"/> <rect x="48" y="30" width="8" height="20" rx="3" fill="#6f7a86"/> <circle cx="32" cy="44" r="4" fill="#c0392b"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M32 8 L40 24 L56 28 L44 40 L48 56 L32 48 L16 56 L20 40 L8 28 L24 24 Z" fill="#7fd6e8"/> <path d="M32 14 L37 25 L48 28 L40 36 L43 48 L32 42 L21 48 L24 36 L16 28 L27 25 Z" fill="#ade8f5"/> <circle cx="26" cy="32" r="3" fill="#1b4f63"/><circle cx="38" cy="32" r="3" fill="#1b4f63"/> <path d="M27 40 q5 4 10 0" stroke="#1b4f63" stroke-width="2" fill="none"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M6 36 q14 -16 26 -6 q12 -10 26 6 q-13 5 -26 1 q-13 4 -26 -1z" fill="#eef2f5"/> <ellipse cx="32" cy="42" rx="10" ry="13" fill="#f7fafc"/> <path d="M32 30 q-3 -10 0 -18 q3 8 0 18z" fill="#f7fafc"/> <circle cx="32" cy="13" r="5.5" fill="#f7fafc"/> <path d="M30 9 q2 -3 4 0 q-2 1 -4 0z" fill="#c0392b"/> <path d="M36 13 l9 1.5 l-9 1.5z" fill="#e8c34a"/> <circle cx="33.5" cy="12.5" r="1.5" fill="#111"/> <path d="M52 50 q4 8 0 12" stroke="#1c1c22" stroke-width="2" fill="none"/> <rect x="29" y="54" width="2.2" height="8" fill="#1c1c22"/><rect x="33" y="54" width="2.2" height="8" fill="#1c1c22"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M44 48 q14 -2 16 -16 q4 8 -2 16z" fill="#e8a33d"/> <path d="M46 50 q14 2 18 -8 q2 8 -6 14z" fill="#e8c34a"/> <path d="M16 24 L20 38 L26 30 Z" fill="#e8a33d"/> <path d="M48 24 L44 38 L38 30 Z" fill="#e8a33d"/> <path d="M18 27 L20.5 34 L23 30 Z" fill="#fff"/> <path d="M46 27 L43.5 34 L41 30 Z" fill="#fff"/> <ellipse cx="32" cy="40" rx="14" ry="13" fill="#e8a33d"/> <ellipse cx="32" cy="42" rx="11" ry="10" fill="#f5c873"/> <path d="M22 39 q3 -3 6 0" stroke="#7a4f24" stroke-width="2" fill="none"/> <path d="M36 39 q3 -3 6 0" stroke="#7a4f24" stroke-width="2" fill="none"/> <circle cx="26" cy="41" r="2.4" fill="#c0392b"/><circle cx="38" cy="41" r="2.4" fill="#c0392b"/> <path d="M30 47 l2 2.5 l2 -2.5z" fill="#7a4f24"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <circle cx="32" cy="34" r="20" fill="#2c4a6e"/> <circle cx="32" cy="34" r="20" fill="none" stroke="#4a78b0" stroke-width="2"/> <path d="M30 16 L24 34 L31 34 L27 50 L42 28 L34 28 L40 16 Z" fill="#e8c34a"/> <circle cx="24" cy="32" r="3" fill="#fff"/><circle cx="40" cy="32" r="3" fill="#fff"/> <circle cx="24" cy="32" r="1.4" fill="#111"/><circle cx="40" cy="32" r="1.4" fill="#111"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <g transform="rotate(15 32 32)"> <path d="M32 32 L26 6 L32 0 L38 6 Z" fill="#5a160f"/> <path d="M32 32 L58 26 L64 32 L58 38 Z" fill="#5a160f"/> <path d="M32 32 L38 58 L32 64 L26 58 Z" fill="#5a160f"/> <path d="M32 32 L6 38 L0 32 L6 26 Z" fill="#5a160f"/> <path d="M32 32 L48 12 L52 16 L42 32 Z" fill="#7a1c14"/> <path d="M32 32 L52 48 L48 52 L32 42 Z" fill="#7a1c14"/> <path d="M32 32 L16 52 L12 48 L22 32 Z" fill="#7a1c14"/> <path d="M32 32 L12 16 L16 12 L32 22 Z" fill="#7a1c14"/> </g> <circle cx="32" cy="32" r="9" fill="#1a0a08"/> <circle cx="32" cy="32" r="6" fill="#c0392b"/> <circle cx="32" cy="32" r="2.5" fill="#ffd0c0"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <g stroke="#2a1a2a" stroke-width="2.5" fill="none" stroke-linecap="round"> <path d="M22 38 Q10 34 6 24"/><path d="M22 42 Q8 42 4 36"/> <path d="M22 46 Q10 50 6 56"/><path d="M24 48 Q18 56 20 60"/> <path d="M42 38 Q54 34 58 24"/><path d="M42 42 Q56 42 60 36"/> <path d="M42 46 Q54 50 58 56"/><path d="M40 48 Q46 56 44 60"/> </g> <ellipse cx="32" cy="44" rx="14" ry="13" fill="#3a2030"/> <ellipse cx="32" cy="44" rx="9" ry="9" fill="#5a2a44"/> <path d="M28 41 l4 4 l4 -4 l-4 -2z" fill="#e05d4b"/> <ellipse cx="32" cy="28" rx="9" ry="8" fill="#2a1620"/> <circle cx="28" cy="27" r="2" fill="#e05d4b"/><circle cx="36" cy="27" r="2" fill="#e05d4b"/> <circle cx="29.5" cy="30" r="1.2" fill="#ff8a6a"/><circle cx="34.5" cy="30" r="1.2" fill="#ff8a6a"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M16 28 q0 -16 16 -16 q16 0 16 16 q0 8 -4 12 l0 6 q0 4 -4 4 l-16 0 q-4 0 -4 -4 l0 -6 q-4 -4 -4 -12z" fill="#e8e2d0"/> <path d="M14 22 l-6 -8 l8 4z" fill="#d8d0bc"/><path d="M50 22 l6 -8 l-8 4z" fill="#d8d0bc"/> <ellipse cx="24" cy="30" rx="5" ry="6" fill="#1a1a1a"/><ellipse cx="40" cy="30" rx="5" ry="6" fill="#1a1a1a"/> <circle cx="24" cy="30" r="2.4" fill="#c0392b"/><circle cx="40" cy="30" r="2.4" fill="#c0392b"/> <path d="M30 38 l2 -4 l2 4z" fill="#1a1a1a"/> <g stroke="#1a1a1a" stroke-width="1.4"><path d="M24 48 l0 6"/><path d="M28 48 l0 7"/><path d="M32 48 l0 7"/><path d="M36 48 l0 7"/><path d="M40 48 l0 6"/></g> <circle cx="32" cy="10" r="3" fill="#e8c34a"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M14 30 Q4 20 8 10 Q14 18 18 22z" fill="#1f7a3a"/> <path d="M50 30 Q60 20 56 10 Q50 18 46 22z" fill="#1f7a3a"/> <ellipse cx="32" cy="40" rx="16" ry="16" fill="#2a9b48"/> <ellipse cx="32" cy="42" rx="11" ry="11" fill="#8fd66a"/> <path d="M22 26 l4 -8 l3 7z" fill="#1f7a3a"/><path d="M42 26 l-4 -8 l-3 7z" fill="#1f7a3a"/> <ellipse cx="32" cy="34" rx="13" ry="9" fill="#2a9b48"/> <circle cx="26" cy="33" r="3" fill="#ffd24a"/><circle cx="38" cy="33" r="3" fill="#ffd24a"/> <circle cx="26" cy="33" r="1.4" fill="#1a1a1a"/><circle cx="38" cy="33" r="1.4" fill="#1a1a1a"/> <path d="M26 40 q6 4 12 0 l0 3 q-6 3 -12 0z" fill="#1a4a26"/> <path d="M28 43 l2 4 l-3 -1z M34 43 l-2 4 l3 -1z" fill="#fff"/> <path d="M30 46 q2 6 0 12 q-3 -4 -2 -8z" fill="#e8631f"/> <path d="M33 46 q2 5 4 9 q-1 -5 -2 -9z" fill="#ffd24a"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <g fill="#6a3a8a"> <path d="M20 40 Q10 48 6 60 Q14 54 22 50z"/> <path d="M26 44 Q22 54 20 62 Q28 56 30 48z"/> <path d="M38 44 Q42 54 44 62 Q36 56 34 48z"/> <path d="M44 40 Q54 48 58 60 Q50 54 42 50z"/> <path d="M16 38 Q4 40 2 50 Q12 46 20 44z"/> <path d="M48 38 Q60 40 62 50 Q52 46 44 44z"/> </g> <ellipse cx="32" cy="36" rx="15" ry="16" fill="#7a45a0"/> <ellipse cx="32" cy="22" rx="12" ry="13" fill="#8a52b0"/> <ellipse cx="27" cy="22" rx="3.4" ry="4.4" fill="#ffd24a"/> <ellipse cx="37" cy="22" rx="3.4" ry="4.4" fill="#ffd24a"/> <ellipse cx="27" cy="23" rx="1.4" ry="2.4" fill="#1a1a1a"/> <ellipse cx="37" cy="23" rx="1.4" ry="2.4" fill="#1a1a1a"/> <g fill="#5a2f78"><circle cx="24" cy="40" r="1.6"/><circle cx="30" cy="44" r="1.6"/><circle cx="38" cy="44" r="1.6"/><circle cx="40" cy="40" r="1.6"/></g> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M16 56 q0 -32 16 -32 q16 0 16 32 q-4 -4 -6 0 q-2 4 -5 0 q-2 -4 -5 0 q-2 4 -5 0 q-2 -4 -5 0z" fill="#bcd8e0" opacity=".92"/> <path d="M18 26 q-4 -10 14 -12 q18 2 14 12 l-4 2 q-2 -8 -10 -8 q-8 0 -10 8z" fill="#1a2a30"/> <ellipse cx="32" cy="16" rx="14" ry="5" fill="#1a2a30"/> <path d="M28 14 l8 0 l-2 -4 l-4 0z" fill="#e8c34a"/> <circle cx="26" cy="30" r="3" fill="#1a2a30"/><circle cx="38" cy="30" r="3" fill="#1a2a30"/> <circle cx="26" cy="30" r="1.4" fill="#5fe0d0"/><circle cx="38" cy="30" r="1.4" fill="#5fe0d0"/> <path d="M27 38 q5 3 10 0" stroke="#1a2a30" stroke-width="1.6" fill="none"/> </svg>`,
+  `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="20" ry="4" fill="rgba(0,0,0,.4)"/> <path d="M30 34 Q12 22 6 30 Q14 34 20 38z" fill="#eef2f5"/> <path d="M34 34 Q52 22 58 30 Q50 34 44 38z" fill="#eef2f5"/> <path d="M30 32 Q14 26 8 34 Q16 36 22 40z" fill="#dfe8ee"/> <path d="M34 32 Q50 26 56 34 Q48 36 42 40z" fill="#dfe8ee"/> <ellipse cx="32" cy="42" rx="11" ry="12" fill="#f7fafc"/> <path d="M32 34 q-7 -3 -8 -14 q5 4 10 6z" fill="#f7fafc"/> <ellipse cx="26" cy="18" rx="5" ry="7" fill="#f7fafc"/> <path d="M24 12 l-1 -6 l3 5z" fill="#e8c34a"/> <path d="M28 13 l2 -6 l1 6z" fill="#c9a227"/> <circle cx="24" cy="18" r="1.8" fill="#2c4a6e"/> <path d="M28 22 l5 1 l-5 1z" fill="#f7c0d0"/> </svg>`,
+];
+
+/* ---------- 보스 정의(반복, 점점 강해짐) ---------- */
+/* ---------- 몹 / 성 SVG ---------- */
+const ART_MOB = {
+  slime: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="16" ry="3.4" fill="rgba(0,0,0,.35)"/> <path d="M14 50 Q12 28 32 26 Q52 28 50 50 Q50 54 46 54 L18 54 Q14 54 14 50z" fill="#5fae3a"/> <path d="M18 48 Q16 34 32 33 Q48 34 46 48z" fill="#8ed44a"/> <circle cx="25" cy="42" r="3.4" fill="#fff"/><circle cx="39" cy="42" r="3.4" fill="#fff"/> <circle cx="25.6" cy="42.6" r="1.6" fill="#111"/><circle cx="39.6" cy="42.6" r="1.6" fill="#111"/> <path d="M27 48 q5 3 10 0" stroke="#2f6b18" stroke-width="1.6" fill="none"/></svg>`,
+  bat: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="16" ry="3.4" fill="rgba(0,0,0,.35)"/> <path d="M32 30 Q14 20 6 30 Q12 30 10 38 Q20 32 30 38z" fill="#4a3560"/> <path d="M32 30 Q50 20 58 30 Q52 30 54 38 Q44 32 34 38z" fill="#4a3560"/> <ellipse cx="32" cy="36" rx="9" ry="10" fill="#5e447a"/> <path d="M27 28 l-2 -5 l5 3z" fill="#5e447a"/><path d="M37 28 l2 -5 l-5 3z" fill="#5e447a"/> <circle cx="28" cy="34" r="2.2" fill="#ffd24a"/><circle cx="36" cy="34" r="2.2" fill="#ffd24a"/> <circle cx="28" cy="34" r="1" fill="#111"/><circle cx="36" cy="34" r="1" fill="#111"/> <path d="M29 40 l3 0 l-1.5 2z" fill="#fff"/></svg>`,
+  goblin: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="16" ry="3.4" fill="rgba(0,0,0,.35)"/> <rect x="22" y="38" width="20" height="16" rx="5" fill="#3a6b2a"/> <ellipse cx="32" cy="30" rx="12" ry="11" fill="#4a8a32"/> <path d="M20 28 l-6 -2 l6 -3z" fill="#4a8a32"/><path d="M44 28 l6 -2 l-6 -3z" fill="#4a8a32"/> <circle cx="27" cy="29" r="2.6" fill="#ffd24a"/><circle cx="37" cy="29" r="2.6" fill="#ffd24a"/> <circle cx="27" cy="29" r="1.2" fill="#111"/><circle cx="37" cy="29" r="1.2" fill="#111"/> <path d="M27 35 q5 3 10 0 l-2 2 l-6 0z" fill="#1a3a10"/> <path d="M29 35 l1 2 M34 35 l1 2" stroke="#fff" stroke-width="1"/></svg>`,
+  ghostmob: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="16" ry="3.4" fill="rgba(0,0,0,.35)"/> <path d="M18 52 Q16 28 32 26 Q48 28 46 52 Q43 49 40 52 Q37 49 34 52 Q31 49 28 52 Q25 49 22 52z" fill="#cdd8e0" opacity=".92"/> <circle cx="26" cy="36" r="3" fill="#3a4a55"/><circle cx="38" cy="36" r="3" fill="#3a4a55"/> <ellipse cx="32" cy="43" rx="3" ry="2" fill="#3a4a55"/></svg>`,
+  spiderling: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="16" ry="3.4" fill="rgba(0,0,0,.35)"/> <g stroke="#2a1a2a" stroke-width="2" fill="none" stroke-linecap="round"> <path d="M24 40 Q14 38 10 32"/><path d="M24 44 Q14 46 10 52"/> <path d="M40 40 Q50 38 54 32"/><path d="M40 44 Q50 46 54 52"/></g> <ellipse cx="32" cy="44" rx="11" ry="10" fill="#3a2030"/> <ellipse cx="32" cy="34" rx="7" ry="6" fill="#2a1620"/> <circle cx="29" cy="33" r="1.6" fill="#e05d4b"/><circle cx="35" cy="33" r="1.6" fill="#e05d4b"/></svg>`,
+  imp: `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><ellipse cx="32" cy="60" rx="16" ry="3.4" fill="rgba(0,0,0,.35)"/> <ellipse cx="32" cy="40" rx="12" ry="13" fill="#c0392b"/> <path d="M22 28 l-3 -7 l6 4z" fill="#8a1a14"/><path d="M42 28 l3 -7 l-6 4z" fill="#8a1a14"/> <circle cx="27" cy="38" r="2.6" fill="#ffd24a"/><circle cx="37" cy="38" r="2.6" fill="#ffd24a"/> <circle cx="27" cy="38" r="1.2" fill="#111"/><circle cx="37" cy="38" r="1.2" fill="#111"/> <path d="M27 45 q5 3 10 0" stroke="#5a160f" stroke-width="1.6" fill="none"/> <path d="M44 48 q8 2 8 8 q-4 -2 -8 -4z" fill="#8a1a14"/></svg>`,
+};
+const ART_CASTLE = `<svg viewBox="0 0 90 80" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"> <ellipse cx="45" cy="76" rx="40" ry="4" fill="rgba(0,0,0,.35)"/> <!-- 성벽 본체 --> <rect x="14" y="40" width="62" height="34" fill="#8a8276"/> <rect x="14" y="40" width="62" height="34" fill="none" stroke="#5e574c" stroke-width="1.5"/> <!-- 벽돌 라인 --> <g stroke="#6e665a" stroke-width="1" opacity=".6"> <path d="M14 50 H76 M14 60 H76 M30 40 V50 M50 40 V50 M40 50 V60 M60 50 V60 M30 60 V74 M55 60 V74"/> </g> <!-- 흉벽(톱니) --> <g fill="#8a8276"> <rect x="14" y="34" width="8" height="8"/><rect x="28" y="34" width="8" height="8"/> <rect x="42" y="34" width="8" height="8"/><rect x="56" y="34" width="8" height="8"/> <rect x="68" y="34" width="8" height="8"/> </g> <!-- 중앙 탑 --> <rect x="36" y="20" width="18" height="24" fill="#9a9286"/> <g fill="#9a9286"><rect x="36" y="16" width="5" height="6"/><rect x="44" y="16" width="5" height="6"/><rect x="52" y="16" width="5" height="6"/></g> <!-- 깃발 --> <rect x="44" y="6" width="1.6" height="12" fill="#5e574c"/> <path d="M45.6 7 l9 3 l-9 3z" fill="#c0392b"/> <!-- 성문 --> <path d="M38 74 V58 Q45 50 52 58 V74z" fill="#5a4632"/> <path d="M38 74 V58 Q45 50 52 58 V74z" fill="none" stroke="#3a2c1e" stroke-width="1.5"/> <line x1="45" y1="54" x2="45" y2="74" stroke="#3a2c1e" stroke-width="1"/> </svg>`;
+
+const BOSS_NAMES = ["붉은 도깨비","흑풍 닌자","강철 골렘","서리 요괴","천공의 학","구미호","뇌신","마왕 슈리켄","거미 여왕","해골 군주","화룡","심해 크라켄","유령 선장","천마"];
+const BOSS_FACES = ["👹","🥷","🗿","❄️","🐦","🦊","⚡","😈","🕷️","💀","🐉","🐙","👻","🦄"];
+
+/* ====================== 기본 상태 ====================== */
+function defaultState(){
+  return {
+    power:0, coin:0, totalPower:0, totalThrows:0,
+    level:1, exp:0,
+    upgrades:{},          // id -> level
+    owned:{},             // shuriken id -> true
+    achievements:{},      // id -> true (수령 완료)
+    stage:1, bossKills:0,      // 현재 스테이지, 누적 보스 처치
+    castleMax:100, castleHp:100, // 성 내구도
+    castleLv:0, turretLv:0,       // 성벽 강화 / 자동 포탑 레벨
+    selectedAmmo:"fist",  // 선택된 공격 표창 (기본: 맨손)
+    rebirths:0, essence:0,
+    // 설정/커스터마이징
+    theme:"dark", throwSkin:"fist", title:"",
+    optFloater:true, optAnim:true, optToast:true,
+    enchants:[],          // 마법부여 목록 [{type, grade}]
+    lastSave:Date.now(),
+  };
+}
+let S = defaultState();
+
+/* ====================== 파생 계산 함수 ====================== */
+// 보유 표창 개수
+function ownedCount(s){ return Object.keys(s.owned).filter(k=>s.owned[k]).length; }
+
+// 표창 강화 레벨
+function uLv(id){ return S.upgrades[id]||0; }
+
+// 강화 비용 (현재 레벨 기준)
+function uCost(u){ return Math.floor(u.base * Math.pow(u.growth, uLv(u.id))); }
+
+// 수집 보너스 곱연산 (보유 표창 collect 합산 → 1+합)
+function collectMult(){
+  let bonus = 1;
+  SHURIKENS.forEach(sk=>{ if(S.owned[sk.id]) bonus += sk.collect; });
+  return bonus;
+}
+
+// 환생 보너스 곱연산 (정수 1개당 +5%)
+function rebirthMult(){ return 1 + S.essence*0.02; }   // 정수 1개당 +2% (완만)
+
+// 레벨 보너스 (레벨당 +10%)
+function levelMult(){ return 1 + (S.level-1)*0.1; }
+
+// 던질 때 얻는 표창력
+function perThrow(){
+  let flat = 1;                                   // 기본 1
+  flat += uLv("sharp")*UPGRADES.find(u=>u.id==="sharp").effect;
+  let mult = 1 + uLv("arm")*UPGRADES.find(u=>u.id==="arm").effect;  // 팔 단련 배수
+  let val = flat * mult * collectMult() * levelMult() * rebirthMult();
+  val *= (1 + enchantTotals().power);             // 위력 부여 인챈트
+  return val;
+}
+
+// 초당 자동 생산
+function perSec(){
+  let auto = uLv("auto")*UPGRADES.find(u=>u.id==="auto").effect
+           + uLv("factory")*UPGRADES.find(u=>u.id==="factory").effect;
+  // 보유 표창 prod 가산 (표창 자동생산은 과하지 않도록 축소 계수 적용)
+  const SHURIKEN_PROD_SCALE = 0.15;
+  let skProd = 0;
+  SHURIKENS.forEach(sk=>{ if(S.owned[sk.id]) skProd += sk.prod; });
+  auto += skProd * SHURIKEN_PROD_SCALE;
+  let val = auto * collectMult() * levelMult() * rebirthMult();
+  val *= (1 + enchantTotals().auto);              // 질풍 부여 인챈트
+  return val;
+}
+
+// 코인 환전 효율(표창력 일정량당 코인 — 자동 누적용)
+function coinRate(){
+  const base = 0.02 + uLv("trade")*UPGRADES.find(u=>u.id==="trade").effect;
+  return base * (1 + enchantTotals().gold/100);   // 황금 부여 인챈트
+}
+
+// 레벨업에 필요한 누적 표창력
+function expNeeded(){ return Math.floor(50 * Math.pow(1.5, S.level-1)); }
+
+/* ====================== 표창력/코인 획득 ====================== */
+function gainPower(amount){
+  S.power += amount;
+  S.totalPower += amount;
+  S.exp += amount;
+  // 코인 자동 환전 (획득 표창력의 일부)
+  S.coin += amount * coinRate();
+  // 레벨업 체크
+  while(S.exp >= expNeeded()){
+    S.exp -= expNeeded();
+    S.level++;
+    toast(`🎉 수련 레벨 ${S.level} 달성! 모든 생산량 +10%`);
+  }
+}
+
+/* ====================== 던지기 ====================== */
+let pendingPower = 0;     // 던지기 누적 (애니메이션 후 일괄 반영해도 되지만 즉시 반영)
+// 던지기 속도 제한: 마지막 던진 시각을 기록해 너무 빠른 연사를 막는다
+let lastThrowTime = 0;
+const THROW_COOLDOWN = 150;   // ms (초당 최대 약 6~7회)
+function doThrow(clientX, clientY){
+  const now = Date.now();
+  if(now - lastThrowTime < THROW_COOLDOWN) return;   // 쿨다운 중이면 무시
+  lastThrowTime = now;
+  const gain = perThrow();
+  gainPower(gain);
+  S.totalThrows++;
+  spawnFloater(gain);
+  spawnFlying();
+  checkAchievements();
+  renderResources();
+}
+
+// 솟아오르는 숫자
+function spawnFloater(gain){
+  if(!S.optFloater) return;   // 숫자 효과 끄기 옵션
+  const dojo = document.getElementById("dojo");
+  const f = document.createElement("div");
+  f.className = "floater";
+  f.textContent = "+" + fmt(gain);
+  f.style.left = (40 + Math.random()*40) + "%";
+  f.style.top = "45%";
+  dojo.appendChild(f);
+  setTimeout(()=>f.remove(), 900);
+}
+// 날아가는 표창
+function spawnFlying(){
+  if(!S.optAnim) return;      // 애니메이션 끄기 옵션
+  const dojo = document.getElementById("dojo");
+  const f = document.createElement("div");
+  f.className = "flying";
+  // 설정에서 고른 던지기 스킨 사용 (없으면 맨손)
+  f.innerHTML = ART_SHURIKEN[S.throwSkin] || ART_SHURIKEN.fist;
+  f.style.left = (44 + Math.random()*12) + "%";
+  f.style.top = "55%";
+  dojo.appendChild(f);
+  setTimeout(()=>f.remove(), 360);
+}
+
+/* ====================== 강화 구매 ====================== */
+function buyUpgrade(id){
+  const u = UPGRADES.find(x=>x.id===id);
+  const cost = uCost(u);
+  if(S.power < cost){ toast("표창력이 부족합니다."); return; }
+  S.power -= cost;
+  S.upgrades[id] = uLv(id)+1;
+  renderAll();
+}
+
+/* ====================== 상점 구매 ====================== */
+function buyShuriken(id){
+  const sk = SHURIKENS.find(x=>x.id===id);
+  if(S.owned[id]){ return; }
+  if(S.coin < sk.price){ toast("코인이 부족합니다."); return; }
+  S.coin -= sk.price;
+  S.owned[id] = true;
+  toast(`${sk.face} ${sk.name} 수집 완료!`);
+  checkAchievements();
+  renderAll();
+}
+
+/* ====================== 뽑기 ====================== */
+const GACHA_TABLE = [
+  {rarity:"common",    p:0.502},
+  {rarity:"rare",      p:0.22},
+  {rarity:"epic",      p:0.11},
+  {rarity:"legendary", p:0.06},
+  {rarity:"mythic",    p:0.035},
+  {rarity:"ancient",   p:0.025},
+  {rarity:"celestial", p:0.018},
+  {rarity:"divine",    p:0.012},
+  {rarity:"void",      p:0.008},
+  {rarity:"chrono",    p:0.005},
+  {rarity:"chaos",     p:0.003},
+  {rarity:"genesis",   p:0.0015},
+  {rarity:"infinity",  p:0.0005},
+];
+function rollRarity(){
+  let r = Math.random(), acc=0;
+  for(const t of GACHA_TABLE){ acc+=t.p; if(r<=acc) return t.rarity; }
+  return "common";
+}
+// 희귀도별 보상(표창력 또는 코인, 미보유 표창 해금 가능)
+function gachaReward(rarity){
+  const base = {common:1, rare:2, epic:4, legendary:8, mythic:16, ancient:30, celestial:55, divine:100, void:180, chrono:320, chaos:550, genesis:900, infinity:1500}[rarity];
+  // 미보유 표창 중 해당 희귀도가 있으면 아주 낮은 확률로만 해금
+  const candidate = SHURIKENS.filter(sk=>sk.rarity===rarity && !S.owned[sk.id]);
+  if(candidate.length && Math.random()<0.0005){
+    const sk = candidate[0];
+    S.owned[sk.id] = true;
+    return {type:"shuriken", sk};
+  }
+  // 코인 보상: 최소 95 보장 + 희귀도가 높을수록 추가 보너스
+  const coin = 95 + base * 6;
+  const power = base * perThrow() * 0.3;
+  S.coin += coin; gainPower(power);
+  return {type:"reward", rarity, coin, power};
+}
+let rolling = false;
+function doGacha(times){
+  const cost = times===10 ? 900 : 100;
+  if(S.coin < cost){ toast("코인이 부족합니다."); return; }
+  if(rolling) return;
+  S.coin -= cost;
+  rolling = true;
+  const stage = document.getElementById("gachaStage");
+  const resEl = document.getElementById("gachaResult");
+  stage.classList.add("rolling");
+  resEl.textContent = "뽑는 중…";
+  let results = [];
+  for(let i=0;i<times;i++){
+    const rarity = rollRarity();
+    const rew = gachaReward(rarity);
+    results.push({rarity, rew});
+  }
+  setTimeout(()=>{
+    stage.classList.remove("rolling");
+    // 가장 높은 희귀도 표시
+    const order = ["common","rare","epic","legendary","mythic","ancient","celestial","divine","void","chrono","chaos","genesis","infinity"];
+    let best = results.reduce((a,b)=> order.indexOf(b.rarity)>order.indexOf(a.rarity)?b:a);
+    if(best.rew.type==="shuriken"){
+      stage.innerHTML = ART_SHURIKEN[best.rew.sk.id]||"🎴";
+    } else {
+      stage.textContent = "🎴";
+    }
+    // 결과 요약
+    let lines = results.map(r=>{
+      const rn = RARITY[r.rarity].name;
+      if(r.rew.type==="shuriken") return `✨ [${rn}] ${r.rew.sk.name} 획득!`;
+      return `[${rn}] 코인 +${fmt(r.rew.coin)}`;
+    });
+    // 너무 길면 줄임
+    if(times===10){
+      const skGot = results.filter(r=>r.rew.type==="shuriken");
+      const coinSum = results.filter(r=>r.rew.type==="reward").reduce((a,b)=>a+b.rew.coin,0);
+      let msg = `10연 결과 — 코인 +${fmt(coinSum)}`;
+      if(skGot.length) msg += " · 새 표창: " + skGot.map(r=>r.rew.sk.name).join(", ");
+      resEl.innerHTML = `<span style="color:${RARITY[best.rarity].color}">${msg}</span>`;
+    } else {
+      resEl.innerHTML = `<span style="color:${RARITY[best.rarity].color}">${lines[0]}</span>`;
+    }
+    rolling = false;
+    checkAchievements();
+    renderAll();
+  }, 700);
+}
+
+/* ====================== 보스전 (횡스크롤 전투) ====================== */
+// 공격에 쓸 수 있는 표창 목록 (기본 맨손 + 보유한 상점 표창)
+//   dmgMult: 데미지 배수,  costMult: 표창력 소모 배수
+function ammoList(){
+  const list = [{id:"fist", name:"맨손 표창", art:ART_SHURIKEN.fist, dmgMult:1, costMult:0.5, owned:true}];
+  SHURIKENS.forEach((sk,i)=>{
+    list.push({
+      id:sk.id, name:sk.name, art:ART_SHURIKEN[sk.id]||ART_SHURIKEN.fist,
+      dmgMult:1.5*(i+1) + (1+sk.collect),   // 등급 높을수록 강함
+      costMult:0.5 + i*0.15,
+      owned:!!S.owned[sk.id]
+    });
+  });
+  return list;
+}
+function currentAmmo(){
+  const list = ammoList();
+  let a = list.find(x=>x.id===S.selectedAmmo && x.owned);
+  if(!a) { a = list[0]; S.selectedAmmo = "fist"; }   // 미보유면 맨손으로
+  return a;
+}
+// 표창 1발 데미지 / 소모
+function attackDamage(){ return perThrow() * 3 * currentAmmo().dmgMult; }
+function attackCost(){ return attackDamage() * 0.25 * currentAmmo().costMult; }
+// 실제 한 방 데미지(치명타 판정 + 보스 추가뎀 포함). 반환 {dmg, crit}
+function rollAttack(targetIsBoss){
+  const t = totalTraits();
+  let dmg = attackDamage();
+  let crit = false;
+  if(Math.random()*100 < t.crit){ dmg *= 2.2; crit = true; }   // 치명타
+  if(targetIsBoss) dmg *= (1 + t.bossDmg/100);                  // 보스 추가 피해
+  return {dmg, crit};
+}
+
+/* ===================== 성 방어전 엔진 =====================
+   - 활성 적 목록(battle.enemies)을 게임 루프에서 이동시킨다.
+   - 적이 성(오른쪽)에 닿으면 성을 공격한다.
+   - 적 처치 시 보상. 웨이브의 모든 적 처치 → 스테이지 클리어.
+   - 5스테이지마다 보스 스테이지(강한 단일 보스).
+   ========================================================= */
+const MOB_KEYS = ["slime","bat","goblin","ghostmob","spiderling","imp"];
+const battle = {
+  enemies:[],     // {el, hp, max, x, speed, dmg, atkTimer, boss, dead}
+  spawnQueue:0,   // 남은 스폰 수
+  spawnTimer:0,   // 다음 스폰까지 시간
+  active:false,   // 전투 진행 중
+  over:false,     // 승/패로 일시 정지
+  uid:0,
+};
+
+function isBossStage(stage){ return stage % 5 === 0; }     // 5,10,15...는 보스
+function stageEnemyCount(stage){ return isBossStage(stage) ? 1 : 4 + Math.floor(stage/2); }
+
+// 적 능력치 (스테이지에 비례)
+// 보유한 표창 중 최강 1발 데미지 (적 체력 스케일 기준 — 선택 표창과 무관하게 안정적)
+function bestDamage(){
+  let best = 1;
+  ammoList().forEach(a=>{ if(a.owned && a.dmgMult>best) best=a.dmgMult; });
+  return perThrow() * 3 * best;
+}
+function enemyStats(stage, boss){
+  // 보유 최강 표창 기준으로 스케일 → 강화할수록 더 센 적도 잡을 수 있음
+  const ref = bestDamage();
+  let hp  = boss ? ref * (8 + stage*2.2) : ref * (0.8 + stage*0.35);
+  let dmg = (boss ? 16 : 6) + stage*1.2;        // 성에 주는 절대 피해
+  let speed = boss ? 7 : (10 + Math.min(stage*0.35, 9));  // %/초 진군 속도
+  if(boss){
+    const bt = bossTraitFor(stage);
+    if(bt.key==="tough") hp *= 1.8;             // 강철피부
+    if(bt.key==="swift") speed *= 1.5;          // 신속
+  }
+  return {hp, dmg, speed};
+}
+
+// 스테이지 시작
+function startStage(){
+  // 기존 적 제거
+  battle.enemies.forEach(e=>e.el && e.el.remove());
+  battle.enemies = [];
+  battle.over = false;
+  battle.active = true;
+  const boss = isBossStage(S.stage);
+  battle.spawnQueue = stageEnemyCount(S.stage);
+  battle.spawnTimer = 0.3;
+  // 성 HP는 스테이지 시작 시 가득 회복(난이도 완화). 성벽 보강 레벨당 +20%
+  S.castleMax = Math.floor((100 + S.stage*6) * (1 + S.castleLv*0.2));
+  if(S.castleHp <= 0 || S.castleHp > S.castleMax) S.castleHp = S.castleMax;
+  renderStageBar();
+  renderCastle();
+  renderCastleHp();
+  hideOverlay();
+}
+
+// 적 1마리 스폰
+function spawnEnemy(){
+  const field = document.getElementById("battlefield");
+  if(!field) return;
+  const boss = isBossStage(S.stage);
+  const st = enemyStats(S.stage, boss);
+  const el = document.createElement("div");
+  el.className = "enemy walk " + (boss?"boss":"mob");
+  const key = boss ? null : MOB_KEYS[(S.stage + battle.uid) % MOB_KEYS.length];
+  const bossIdx = (Math.floor(S.stage/5)-1) % ART_BOSS.length;
+  el.innerHTML = `<div class="ehp"><i></i></div>` + (boss ? ART_BOSS[(bossIdx+ART_BOSS.length)%ART_BOSS.length] : ART_MOB[key]);
+  el.style.left = "-10%";
+  field.appendChild(el);
+  const bt = boss ? bossTraitFor(S.stage) : {key:"none"};
+  const e = {
+    el, hp:st.hp, max:st.hp, x:-10, speed:st.speed, baseSpeed:st.speed,
+    dmg:st.dmg, atkTimer:0, boss, dead:false, id:++battle.uid,
+    trait:bt.key, regenTimer:0
+  };
+  // 클릭으로 직접 공격
+  el.addEventListener("click", ()=>{ if(!e.dead) playerHit(e); });
+  battle.enemies.push(e);
+}
+
+// 플레이어가 한 적을 공격 (치명타·관통·흡혈·보호막·가시 적용)
+function playerHit(primary){
+  if(!battle.active || battle.over || primary.dead) return;
+  const cost = attackCost();
+  if(S.power < cost){ toast("표창력이 부족합니다."); return; }
+  S.power -= cost;
+  fireProjectile(primary);
+
+  const t = totalTraits();
+  // 관통: 가까운 적 (1 + pierce)마리 동시 타격
+  const alive = battle.enemies.filter(e=>!e.dead).sort((a,b)=>Math.abs(a.x-primary.x)-Math.abs(b.x-primary.x));
+  const targets = alive.slice(0, 1 + t.pierce);
+  let totalDealt = 0;
+  targets.forEach((e,i)=>{
+    const roll = rollAttack(e.boss);
+    let dmg = roll.dmg;
+    if(i>0) dmg *= 0.6;                          // 관통 추가 타깃은 60% 피해
+    // 보스 보호막: 30% 감소
+    if(e.boss && e.trait==="shield") dmg *= 0.7;
+    applyEnemyDamage(e, dmg, roll.crit);
+    totalDealt += dmg;
+    // 가시: 공격 시 표창력 일부 반사 소모
+    if(e.boss && e.trait==="thorns"){ S.power = Math.max(0, S.power - cost*0.5); }
+  });
+  // 흡혈: 가한 피해의 일부를 표창력으로 회복
+  if(t.vamp>0){ gainPower(totalDealt * t.vamp/100); }
+  renderResources();
+}
+
+// 적에게 데미지 적용(표시/처치 처리만)
+function applyEnemyDamage(e, dmg, crit){
+  if(e.dead) return;
+  e.hp -= dmg;
+  e.el.classList.remove("hit"); void e.el.offsetWidth; e.el.classList.add("hit");
+  setTimeout(()=>e.el && e.el.classList.remove("hit"), 100);
+  floatDmg(e, dmg, crit);
+  if(e.hp <= 0) killEnemy(e);
+  else updateEnemyHp(e);
+}
+
+// 가장 앞선(성에 가까운) 적 공격 — 버튼용
+function attackBoss(){
+  if(!battle.active || battle.over) return;
+  const alive = battle.enemies.filter(e=>!e.dead);
+  if(!alive.length){ return; }
+  alive.sort((a,b)=>b.x-a.x);
+  playerHit(alive[0]);
+}
+
+// 적 처치
+function killEnemy(e){
+  e.dead = true;
+  e.el.classList.add("dying");
+  setTimeout(()=>e.el && e.el.remove(), 350);
+  // 보상 (황금 특성 보너스 적용)
+  const boss = e.boss;
+  const goldBonus = 1 + totalTraits().gold/100;
+  const coinR = (boss ? 300*S.stage : 12*S.stage) * Math.pow(1.12, S.stage) * goldBonus;
+  const powerR = boss ? perSec()*40 + perThrow()*15*S.stage : perThrow()*4*S.stage;
+  S.coin += coinR; gainPower(powerR);
+  if(boss){ S.bossKills++; }
+  battle._killed = (battle._killed||0)+1;
+  renderStageBar();
+  checkStageClear();
+}
+
+function checkStageClear(){
+  const remaining = battle.enemies.filter(e=>!e.dead).length;
+  if(battle.active && !battle.over && remaining===0 && battle.spawnQueue<=0){
+    stageClear();
+  }
+}
+
+function stageClear(){
+  battle.active = false;
+  const boss = isBossStage(S.stage);
+  const bonus = boss ? 500*S.stage*Math.pow(1.2,S.stage) : 30*S.stage;
+  S.coin += bonus;
+  showOverlay(true, boss);
+  checkAchievements();
+  // 다음 스테이지로
+  S.stage++;
+  setTimeout(()=>{ if(getActiveTab()==="boss"){ startStage(); } else { battle.pendingStart=true; } }, 1400);
+}
+
+// 성 파괴 → 패배
+function castleDestroyed(){
+  battle.active = false;
+  battle.over = true;
+  const c = document.getElementById("castle");
+  if(c){ c.classList.add("broken"); }
+  showOverlay(false);
+  // 패널티: 스테이지를 직전 보스 구간 시작으로 되돌림(최소 1)
+  const back = Math.max(1, S.stage - ((S.stage-1)%5));
+  setTimeout(()=>{
+    S.stage = back;
+    S.castleHp = 100 + S.stage*6;
+    if(getActiveTab()==="boss"){ startStage(); } else { battle.pendingStart=true; }
+  }, 1800);
+}
+
+// ---- 연출 ----
+function fireProjectile(e){
+  const field = document.getElementById("battlefield");
+  if(!field) return;
+  const fieldW = field.clientWidth || 320;
+  const proj = document.createElement("div");
+  proj.className = "projectile";
+  proj.innerHTML = currentAmmo().art;
+  // 성(오른쪽)에서 적 위치로 날아감
+  const startX = fieldW - 60, startY = field.clientHeight*0.4;
+  const targetX = (e.x/100)*fieldW + 10, targetY = field.clientHeight*0.7;
+  proj.style.left = startX+"px"; proj.style.top = startY+"px";
+  field.appendChild(proj);
+  proj.animate([
+    {transform:`translate(0,0) rotate(0deg)`, opacity:0},
+    {opacity:1, offset:.15},
+    {transform:`translate(${targetX-startX}px,${targetY-startY}px) rotate(720deg)`, opacity:1}
+  ], {duration:240, easing:"linear"});
+  setTimeout(()=>{
+    proj.remove();
+    const imp = document.createElement("div");
+    imp.className="impact"; imp.textContent="💥";
+    imp.style.left = targetX+"px"; imp.style.top = targetY+"px";
+    field.appendChild(imp);
+    setTimeout(()=>imp.remove(),400);
+  }, 240);
+}
+function floatDmg(e, dmg, crit){
+  if(!S.optAnim) return;
+  const field = document.getElementById("battlefield");
+  if(!field) return;
+  const fieldW = field.clientWidth || 320;
+  const df = document.createElement("div");
+  df.className="dmg-float" + (crit?" crit":"");
+  df.textContent = (crit?"★":"") + "-" + fmt(dmg);
+  df.style.left = ((e.x/100)*fieldW)+"px";
+  df.style.bottom = (28 + Math.random()*12)+"%";
+  field.appendChild(df);
+  setTimeout(()=>df.remove(),800);
+}
+function updateEnemyHp(e){
+  const bar = e.el.querySelector(".ehp i");
+  if(bar) bar.style.width = Math.max(0,(e.hp/e.max*100))+"%";
+}
+
+// ---- 매 프레임 갱신(루프에서 호출) ----
+function tickBattle(dt){
+  if(!battle.active || battle.over) return;
+  const field = document.getElementById("battlefield");
+  if(!field) return;
+  const fieldW = field.clientWidth || 320;
+  const castleX = 90;   // 성 도달 지점(% 기준, 오른쪽)
+
+  // 스폰
+  if(battle.spawnQueue > 0){
+    battle.spawnTimer -= dt;
+    if(battle.spawnTimer <= 0){
+      spawnEnemy();
+      battle.spawnQueue--;
+      battle.spawnTimer = isBossStage(S.stage) ? 0 : (1.1 - Math.min(S.stage*0.03,0.6));
+    }
+  }
+
+  // 적 이동 & 성 공격
+  battle.enemies.forEach(e=>{
+    if(e.dead) return;
+    // 보스 특성: 재생 (초당 최대체력 2% 회복)
+    if(e.boss && e.trait==="regen" && e.hp < e.max){
+      e.regenTimer -= dt;
+      if(e.regenTimer <= 0){ e.regenTimer = 1.0; e.hp = Math.min(e.max, e.hp + e.max*0.02); updateEnemyHp(e); }
+    }
+    // 보스 특성: 분노 (체력 낮을수록 빨라짐, 최대 +80%)
+    let spd = e.speed;
+    if(e.boss && e.trait==="rage"){ spd = e.baseSpeed * (1 + (1 - e.hp/e.max)*0.8); }
+    if(e.x < castleX){
+      // 성으로 전진 (speed%/초)
+      e.x += spd * dt;
+      if(e.x > castleX) e.x = castleX;
+      e.el.style.left = e.x + "%";
+      e.el.classList.remove("attacking");
+      e.el.classList.add("walk");
+    } else {
+      // 성 공격
+      e.el.classList.remove("walk");
+      e.el.classList.add("attacking");
+      e.atkTimer -= dt;
+      if(e.atkTimer <= 0){
+        e.atkTimer = 1.0;   // 1초마다 타격
+        damageCastle(e.dmg);
+      }
+    }
+  });
+
+  // 자동 포탑: 일정 주기로 가장 앞선 적을 자동 공격 (표창력 소모 없음)
+  if(S.turretLv > 0){
+    battle.turretTimer = (battle.turretTimer||0) - dt;
+    if(battle.turretTimer <= 0){
+      battle.turretTimer = 0.8;   // 0.8초마다 자동 발사
+      const alive = battle.enemies.filter(e=>!e.dead);
+      if(alive.length){
+        alive.sort((a,b)=>b.x-a.x);
+        const tgt = alive[0];
+        let tdmg = turretDamage();
+        if(tgt.boss && tgt.trait==="shield") tdmg *= 0.7;
+        fireProjectile(tgt);
+        applyEnemyDamage(tgt, tdmg, false);
+        renderResources();
+      }
+    }
+  }
+}
+
+function damageCastle(dmg){
+  S.castleHp -= dmg;
+  const c = document.getElementById("castle");
+  if(c){ c.classList.remove("hurt"); void c.offsetWidth; c.classList.add("hurt"); }
+  renderCastleHp();
+  if(S.castleHp <= 0){ S.castleHp = 0; renderCastleHp(); castleDestroyed(); }
+}
+
+// ---- 렌더 ----
+function renderCastle(){
+  const c = document.getElementById("castle");
+  if(c && !c.dataset.drawn){ c.innerHTML = ART_CASTLE; c.dataset.drawn="1"; }
+  if(c){ c.classList.remove("broken"); }
+}
+function renderCastleHp(){
+  const pct = Math.max(0, S.castleHp/S.castleMax*100);
+  const fill = document.getElementById("castleHp");
+  if(fill){
+    fill.style.width = pct+"%";
+    fill.classList.toggle("low", pct<35);
+    document.getElementById("castleHpTxt").textContent = `${fmt(Math.max(0,S.castleHp))} / ${fmt(S.castleMax)}`;
+  }
+}
+function renderStageBar(){
+  const boss = isBossStage(S.stage);
+  document.getElementById("stageNum").textContent = "스테이지 "+S.stage;
+  const t = document.getElementById("stageType");
+  if(boss){
+    const bt = bossTraitFor(S.stage);
+    t.textContent = bt.key==="none" ? "⚔ 보스" : `⚔ 보스 · ${bt.icon}${bt.name}`;
+    t.title = bt.desc;
+  } else {
+    t.textContent = "일반";
+    t.title = "";
+  }
+  t.classList.toggle("boss", boss);
+  document.getElementById("killCount").textContent = battle._killed||0;
+  const remaining = battle.enemies.filter(e=>!e.dead).length + Math.max(0,battle.spawnQueue);
+  document.getElementById("waveLeft").textContent = remaining;
+  const info = document.getElementById("bossInfo");
+  if(info){
+    const tr = totalTraits();
+    info.innerHTML = `${currentAmmo().name} · 1발 ${fmt(attackDamage())} (⚡${fmt(attackCost())})`
+      + ` <span style="color:var(--gold)">· 치명 ${Math.round(tr.crit)}% · 관통 ${tr.pierce} · 흡혈 ${tr.vamp}% · 보스뎀 +${Math.round(tr.bossDmg)}%</span>`;
+  }
+}
+
+function showOverlay(win, boss){
+  const ov = document.getElementById("battleOverlay");
+  const msg = document.getElementById("battleMsg");
+  if(!ov) return;
+  if(win){
+    msg.innerHTML = `<div class="big">${boss?"👑":"🎉"}</div><div class="t win">${boss?"보스 격파!":"스테이지 클리어!"}</div><div class="d">다음 스테이지로 진군합니다…</div>`;
+  } else {
+    msg.innerHTML = `<div class="big">🏚️</div><div class="t lose">성이 무너졌습니다…</div><div class="d">전열을 가다듬고 재도전합니다…</div>`;
+  }
+  ov.classList.add("show");
+}
+function hideOverlay(){ const ov=document.getElementById("battleOverlay"); if(ov) ov.classList.remove("show"); }
+
+// 현재 활성 탭 키
+function getActiveTab(){
+  const t = document.querySelector(".tab.active");
+  return t ? t.dataset.tab : "";
+}
+
+// 전투를 완전 초기화 (환생/리셋 시)
+function resetBattle(){
+  battle.enemies.forEach(e=>e.el && e.el.remove());
+  battle.enemies = [];
+  battle.active = false; battle.over = false;
+  battle._killed = 0; battle.spawnQueue = 0;
+  battle.pendingStart = true;
+  renderCastle(); renderCastleHp(); renderStageBar(); renderAmmoRail();
+  // 보스전 탭이 현재 열려 있으면 즉시 시작
+  if(getActiveTab()==="boss"){ battle.pendingStart=false; startStage(); }
+}
+
+// ---- 성 업그레이드 ----
+function castleUpCost(){ return Math.floor(100 * Math.pow(2.2, S.castleLv)); }
+function turretUpCost(){ return Math.floor(250 * Math.pow(2.6, S.turretLv)); }
+// 자동 포탑 1발 데미지 (보유 최강 표창의 일부)
+function turretDamage(){ return bestDamage() * 0.4 * S.turretLv; }
+
+function buyCastleUp(){
+  const cost = castleUpCost();
+  if(S.coin < cost){ toast("코인이 부족합니다."); return; }
+  S.coin -= cost; S.castleLv++;
+  // 즉시 최대치 상승 + 그만큼 회복
+  const newMax = Math.floor((100 + S.stage*6) * (1 + S.castleLv*0.2));
+  S.castleHp += (newMax - S.castleMax); S.castleMax = newMax;
+  if(S.castleHp>S.castleMax) S.castleHp=S.castleMax;
+  toast(`🧱 성벽 보강 Lv.${S.castleLv}! 최대 내구도 증가`);
+  renderCastleHp(); renderCastleUpgrades(); renderResources();
+}
+function buyTurretUp(){
+  const cost = turretUpCost();
+  if(S.coin < cost){ toast("코인이 부족합니다."); return; }
+  S.coin -= cost; S.turretLv++;
+  toast(`🏹 자동 포탑 Lv.${S.turretLv}! 자동 공격 강화`);
+  renderCastleUpgrades(); renderResources();
+}
+function renderCastleUpgrades(){
+  const cc=document.getElementById("upCastleCost");
+  if(cc) cc.textContent = "코인 "+fmt(castleUpCost());
+  const cd=document.getElementById("upCastleDesc");
+  if(cd) cd.textContent = `Lv.${S.castleLv} · 내구도 +${S.castleLv*20}%`;
+  const tc=document.getElementById("upTurretCost");
+  if(tc) tc.textContent = "코인 "+fmt(turretUpCost());
+  const td=document.getElementById("upTurretDesc");
+  if(td) td.textContent = S.turretLv>0 ? `Lv.${S.turretLv} · 초당 ${fmt(turretDamage())} 데미지` : "초당 자동 공격";
+  // 버튼 활성 상태
+  const cb=document.getElementById("upCastle"), tb=document.getElementById("upTurret");
+  if(cb) cb.disabled = S.coin < castleUpCost();
+  if(tb) tb.disabled = S.coin < turretUpCost();
+}
+
+// 보스전 탭 진입 시 호출(초기 셋업)
+function setupBoss(){
+  renderCastle();
+  renderCastleHp();
+  renderStageBar();
+  renderAmmoRail();
+  renderCastleUpgrades();
+  if(!battle.active && !battle.over){ startStage(); }
+}
+
+/* ====================== 환생 ====================== */
+function essenceGain(){
+  // 누적 표창력 기반 — 로그 스케일로 완만하게 (폭주 방지)
+  // 1만 표창력에서 1개, 이후 10배마다 약 +몇 개 수준
+  if(S.totalPower < 10000) return 0;
+  const g = Math.floor(Math.pow(Math.log10(S.totalPower/10000) + 1, 1.6));
+  return Math.max(1, g);
+}
+let rebirthArmed = false;
+let rebirthArmTimer = null;
+function doRebirth(){
+  const gain = essenceGain();
+  if(gain < 1){ toast("아직 환생할 수 없습니다. (누적 표창력 1만 필요)"); return; }
+  const btn = document.getElementById("rebirthBtn");
+  // 1차 클릭: 확인 상태로 전환 (confirm 차단 환경에서도 동작)
+  if(!rebirthArmed){
+    rebirthArmed = true;
+    if(btn){ btn.textContent = `정수 ${gain}개 획득 · 한번 더 탭!`; }
+    rebirthArmTimer = setTimeout(()=>{
+      rebirthArmed = false;
+      if(btn) btn.textContent = "환생하기";
+    }, 3500);
+    return;
+  }
+  // 2차 클릭: 실제 환생
+  clearTimeout(rebirthArmTimer);
+  rebirthArmed = false;
+  if(btn) btn.textContent = "환생하기";
+
+  const keepEssence = S.essence + gain;
+  const keepRebirths = S.rebirths + 1;
+  const keepAch = S.achievements;          // 업적은 유지
+  // 설정/커스터마이징은 환생해도 유지
+  const keepSettings = {
+    theme:S.theme, throwSkin:S.throwSkin, title:S.title,
+    optFloater:S.optFloater, optAnim:S.optAnim, optToast:S.optToast
+  };
+  S = defaultState();
+  S.essence = keepEssence;
+  S.rebirths = keepRebirths;
+  S.achievements = keepAch;
+  Object.assign(S, keepSettings);
+  toast(`🌀 환생 완료! 환생 정수 +${gain} (총 ${keepEssence})`);
+  applyTheme(); applyAnimSetting();
+  resetBattle();
+  renderAll();
+  save(true);   // 즉시 저장
+}
+
+/* ====================== 업적 ====================== */
+function checkAchievements(){
+  ACHIEVEMENTS.forEach(a=>{
+    if(!S.achievements[a.id] && a.chk(S)){
+      S.achievements[a.id] = true;
+      const r = a.reward();
+      if(r.coin){ S.coin += r.coin; }
+      toast(`🏅 업적 달성: ${a.t} (코인 +${fmt(r.coin||0)})`);
+    }
+  });
+}
+
+/* ====================== 렌더링 ====================== */
+function renderResources(){
+  document.getElementById("rPower").textContent = fmt(S.power);
+  document.getElementById("rCoin").textContent  = fmt(S.coin);
+  document.getElementById("rLevel").textContent = S.level;
+  document.getElementById("sPerThrow").textContent = "+"+fmt(perThrow());
+  document.getElementById("sPerSec").textContent   = fmt(perSec())+" /초";
+  document.getElementById("sCollect").textContent  = "×"+collectMult().toFixed(2);
+  document.getElementById("sRebirth").textContent  = "×"+rebirthMult().toFixed(2);
+}
+
+function renderUpgrades(){
+  const wrap = document.getElementById("upgradeList");
+  wrap.innerHTML = "";
+  UPGRADES.forEach(u=>{
+    const cost = uCost(u);
+    const afford = S.power >= cost;
+    const div = document.createElement("div");
+    div.className = "upgrade";
+    div.innerHTML = `
+      <div class="ic">${u.ic}</div>
+      <div class="info">
+        <div class="t">${u.name} <span class="lv">Lv.${uLv(u.id)}</span></div>
+        <div class="d">${u.desc}${u.effect} · 비용 ⚡${fmt(cost)}</div>
+      </div>`;
+    const btn = document.createElement("button");
+    btn.className = "btn small" + (afford?"":" ghost");
+    btn.textContent = "강화";
+    btn.disabled = !afford;
+    btn.onclick = ()=>buyUpgrade(u.id);
+    div.appendChild(btn);
+    wrap.appendChild(div);
+  });
+}
+
+function renderShop(){
+  const grid = document.getElementById("shopGrid");
+  grid.innerHTML = "";
+  SHURIKENS.forEach(sk=>{
+    const owned = !!S.owned[sk.id];
+    const rar = RARITY[sk.rarity];
+    const div = document.createElement("div");
+    const glowMap = {mythic:" glow-mythic", legendary:" glow-legendary", ancient:" glow-ancient", celestial:" glow-celestial", divine:" glow-divine", void:" glow-void", chrono:" glow-chrono", chaos:" glow-chaos", genesis:" glow-genesis", infinity:" glow-infinity"};
+    div.className = "sk-card" + (owned?" owned":"") + (glowMap[sk.rarity]||"");
+    div.innerHTML = `
+      <div class="rar" style="background:${rar.color}">${rar.name}</div>
+      <div class="face">${ART_SHURIKEN[sk.id]||sk.face}</div>
+      <div class="nm">${sk.name}</div>
+      <div class="bonus">수집 ×${(1+sk.collect).toFixed(2)} · 생산 +${fmt(sk.prod*0.15)}/초<br><span style="color:var(--gold)">✦ ${traitOf(sk.id).name}</span></div>
+      ${ owned
+        ? `<div class="owntag">✔ 수집 완료</div>`
+        : `<div class="price">코인 ${fmt(sk.price)}</div>` }
+    `;
+    if(!owned){
+      const btn = document.createElement("button");
+      btn.className = "btn small gold";
+      btn.style.width = "100%";
+      btn.textContent = "구매";
+      btn.disabled = S.coin < sk.price;
+      if(btn.disabled) btn.classList.add("ghost");
+      btn.onclick = ()=>buyShuriken(sk.id);
+      div.appendChild(btn);
+    }
+    grid.appendChild(div);
+  });
+}
+
+function renderAch(){
+  const wrap = document.getElementById("achList");
+  wrap.innerHTML = "";
+  ACHIEVEMENTS.forEach(a=>{
+    const done = !!S.achievements[a.id];
+    const div = document.createElement("div");
+    div.className = "ach" + (done?" done":"");
+    div.innerHTML = `
+      <div class="ic">${a.ic}</div>
+      <div class="info"><div class="t">${a.t}</div><div class="d">${a.d}</div></div>
+      <div class="chk">${done?"✔":""}</div>`;
+    wrap.appendChild(div);
+  });
+}
+
+function renderBoss(){
+  // 성 디펜스에서는 스테이지 바/성 HP가 핵심 표시
+  if(document.getElementById("stageNum")){ renderStageBar(); renderCastleHp(); }
+}
+
+// 하단 표창 인벤토리 슬롯 렌더링 (보유 표창 + 맨손만 표시)
+function renderAmmoRail(){
+  const rail = document.getElementById("ammoRail");
+  if(!rail) return;
+  rail.innerHTML = "";
+  ammoList().filter(a=>a.owned).forEach(a=>{
+    const slot = document.createElement("div");
+    slot.className = "ammo-slot active"
+      + (S.selectedAmmo===a.id ? " selected" : "");
+    slot.innerHTML = a.art
+      + (a.id!=="fist" ? `<span class="badge">×${a.dmgMult.toFixed(1)}</span>` : "");
+    slot.title = `${a.name} (데미지 ×${a.dmgMult.toFixed(1)})`;
+    slot.onclick = ()=>{ S.selectedAmmo = a.id; renderAmmoRail(); renderStageBar(); };
+    rail.appendChild(slot);
+  });
+}
+
+function renderRebirth(){
+  document.getElementById("rbCount").textContent  = S.rebirths;
+  document.getElementById("rbEssence").textContent= S.essence;
+  document.getElementById("rbBonus").textContent  = "×"+rebirthMult().toFixed(2);
+  document.getElementById("rbGain").textContent   = essenceGain();
+}
+
+/* ====================== 설정 / 커스터마이징 ====================== */
+const THEMES_UI = [
+  {id:"dark",   name:"먹빛(기본)", sw:"linear-gradient(135deg,#1e1a17,#c0392b)"},
+  {id:"light",  name:"화이트",     sw:"linear-gradient(135deg,#f7f1e4,#c0392b)"},
+  {id:"indigo", name:"쪽빛",       sw:"linear-gradient(135deg,#16203a,#2c4a6e)"},
+  {id:"forest", name:"숲",         sw:"linear-gradient(135deg,#16261e,#2e8b57)"},
+  {id:"sakura", name:"벚꽃",       sw:"linear-gradient(135deg,#3a2430,#f08ab0)"},
+];
+
+// 테마 적용 (body data-theme 전환)
+function applyTheme(){
+  const t = S.theme||"dark";
+  if(t==="dark") document.body.removeAttribute("data-theme");
+  else document.body.setAttribute("data-theme", t);
+}
+
+// 설정 패널 렌더
+function renderSettings(){
+  // 테마 카드
+  const tg = document.getElementById("themeGrid");
+  if(tg){
+    tg.innerHTML = "";
+    THEMES_UI.forEach(t=>{
+      const card = document.createElement("div");
+      card.className = "theme-card" + (S.theme===t.id?" selected":"");
+      card.innerHTML = `<div class="swatch" style="background:${t.sw}"></div><div class="tname">${t.name}</div>`;
+      card.onclick = ()=>{ S.theme=t.id; applyTheme(); renderSettings(); };
+      tg.appendChild(card);
+    });
+  }
+  // 던지기 표창 스킨 (보유 표창만)
+  const rail = document.getElementById("throwSkinRail");
+  if(rail){
+    rail.innerHTML = "";
+    ammoList().filter(a=>a.owned).forEach(a=>{
+      const slot = document.createElement("div");
+      slot.className = "ammo-slot active" + (S.throwSkin===a.id?" selected":"");
+      slot.innerHTML = a.art;
+      slot.title = a.name;
+      slot.onclick = ()=>{
+        S.throwSkin=a.id; renderSettings();
+        const ti=document.getElementById("throwIcon"); if(ti) ti.innerHTML=a.art;
+      };
+      rail.appendChild(slot);
+    });
+  }
+  // 옵션 체크박스 / 칭호
+  const f=document.getElementById("optFloater"); if(f) f.checked=!!S.optFloater;
+  const an=document.getElementById("optAnim");   if(an) an.checked=!!S.optAnim;
+  const to=document.getElementById("optToast");  if(to) to.checked=!!S.optToast;
+  const ti2=document.getElementById("optTitle"); if(ti2) ti2.value=S.title||"";
+  applyAnimSetting();
+  renderTitle();
+}
+
+/* ---------- 마법부여(인챈트) ---------- */
+function doEnchant(){
+  if((S.enchants||[]).length >= MAX_ENCHANTS){ toast("마법부여 슬롯이 가득 찼습니다. (최대 6)"); return; }
+  if(S.coin < ENCHANT_COST){ toast("코인이 부족합니다."); return; }
+  S.coin -= ENCHANT_COST;
+  // 무작위 종류 + 등급(1~5, 높을수록 희귀)
+  const type = ENCHANT_TYPES[Math.floor(Math.random()*ENCHANT_TYPES.length)].key;
+  const r = Math.random();
+  const grade = r<0.5?1 : r<0.78?2 : r<0.92?3 : r<0.98?4 : 5;
+  if(!S.enchants) S.enchants=[];
+  S.enchants.push({type, grade});
+  const info = ENCHANT_TYPES.find(e=>e.key===type);
+  toast(`✨ [${"★".repeat(grade)}] ${info.name} 획득!`);
+  renderEnchant(); renderResources();
+}
+function renderEnchant(){
+  const slots = document.getElementById("enchantSlots");
+  if(slots){
+    slots.innerHTML="";
+    const list = S.enchants||[];
+    for(let i=0;i<MAX_ENCHANTS;i++){
+      const e = list[i];
+      const div = document.createElement("div");
+      if(e){
+        const info = ENCHANT_TYPES.find(x=>x.key===e.type);
+        div.className="enchant-slot";
+        div.innerHTML = `<div class="ei">${info.icon}</div><div class="en">${info.name}</div>`
+          + `<div class="eg">${"★".repeat(e.grade)}</div>`
+          + `<div class="ev">+${fmtEnchant(e.type, enchantValue(e.type,e.grade))}</div>`;
+      } else {
+        div.className="enchant-slot empty";
+        div.innerHTML = `<div class="ei">＋</div><div class="ev">빈 슬롯</div>`;
+      }
+      slots.appendChild(div);
+    }
+  }
+  const costEl=document.getElementById("enchantCost"); if(costEl) costEl.textContent=fmt(ENCHANT_COST);
+  const hint=document.getElementById("enchantHint");
+  if(hint){
+    const full=(S.enchants||[]).length>=MAX_ENCHANTS;
+    hint.textContent = full ? "슬롯이 가득 찼습니다 (최대 6개)." : `보유 마법부여 ${(S.enchants||[]).length}/6`;
+  }
+  const guide=document.getElementById("enchantGuide");
+  if(guide && !guide.dataset.drawn){
+    guide.innerHTML = ENCHANT_TYPES.map(t=>
+      `<div class="enchant-guide-row">${t.icon} <b>${t.name}</b> — ${t.desc} 증가 (등급 ★1~5)</div>`
+    ).join("");
+    guide.dataset.drawn="1";
+  }
+}
+// 인챈트 수치 표기
+function fmtEnchant(type, v){
+  if(type==="power"||type==="auto") return Math.round(v*100)+"%";
+  return Math.round(v)+(type==="crit"?"%":type==="gold"?"%":type==="dmg"?"%":"");
+}
+
+// 칭호를 상단 브랜드에 반영
+function renderTitle(){
+  const sub = document.querySelector(".brand h1 small");
+  if(sub) sub.textContent = S.title ? S.title : "SHURIKEN · 修練";
+}
+// 애니메이션 끄기 옵션 → body 클래스
+function applyAnimSetting(){
+  document.body.classList.toggle("no-anim", !S.optAnim);
+}
+
+function renderAll(){
+  renderResources(); renderUpgrades(); renderShop();
+  renderAch(); renderBoss(); renderAmmoRail(); renderRebirth();
+  renderSettings(); renderEnchant();
+}
+
+/* ====================== 토스트 ====================== */
+function toast(msg){
+  if(S && S.optToast===false) return;   // 토스트 끄기 옵션
+  const wrap = document.getElementById("toasts");
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(()=>t.remove(), 2800);
+}
+
+/* ====================== 저장 / 로드 ====================== */
+const SAVE_KEY = "shuriken_idle_save_v1";
+function save(manual){
+  S.lastSave = Date.now();
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    const time = new Date().toLocaleTimeString();
+    document.getElementById("savePill").textContent =
+      (manual?"수동":"자동")+" 저장 완료 · "+time;
+  }catch(e){
+    document.getElementById("savePill").textContent = "저장 실패 (저장공간 확인)";
+  }
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(SAVE_KEY);
+    if(!raw) return false;
+    const data = JSON.parse(raw);
+    // 기본값과 병합 (버전 호환)
+    S = Object.assign(defaultState(), data);
+    S.upgrades = data.upgrades||{};
+    S.owned = data.owned||{};
+    S.achievements = data.achievements||{};
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ====================== 오프라인 보상 ====================== */
+function applyOffline(){
+  const now = Date.now();
+  const elapsed = (now - (S.lastSave||now))/1000;     // 초
+  if(elapsed < 30) return;                            // 30초 미만은 무시
+  const capped = Math.min(elapsed, 60*60*8);          // 최대 8시간
+  const earned = perSec() * capped * 0.5;             // 오프라인은 50% 효율
+  if(earned < 1) return;
+  gainPower(earned);
+  const hrs = Math.floor(capped/3600), mins = Math.floor((capped%3600)/60);
+  document.getElementById("offlineText").innerHTML =
+    `자리를 비운 동안 <b>${hrs}시간 ${mins}분</b> 분량의<br>표창이 자동 생산되었습니다.<br>
+     <span class="big">⚡ +${fmt(earned)}</span><br>표창력을 획득했습니다!`;
+  document.getElementById("offlineModal").classList.add("show");
+}
+
+/* ====================== 게임 루프 ====================== */
+let lastTick = Date.now();
+function tick(){
+  const now = Date.now();
+  const dt = (now - lastTick)/1000;
+  lastTick = now;
+  // 자동 생산
+  const auto = perSec()*dt;
+  if(auto>0){ gainPower(auto); }
+  checkAchievements();
+  renderResources();
+  // 활성 탭에 따라 필요한 것만 갱신 (성능)
+  const tab = getActiveTab();
+  if(tab==="shop"){ renderShop(); }
+  if(tab==="boss"){
+    renderUpgrades();
+    tickBattle(Math.min(dt,0.1));   // 큰 dt(탭 비활성 후 복귀) 튐 방지
+    renderStageBar();
+    renderCastleUpgrades();
+  } else {
+    renderUpgrades();
+  }
+}
+
+/* ====================== 이벤트 바인딩 ====================== */
+function bindEvents(){
+  // 던지기 버튼 & 과녁
+  document.getElementById("throwBtn").addEventListener("click", ()=>doThrow());
+  document.getElementById("dojo").addEventListener("click", ()=>doThrow());
+
+  // 탭 전환
+  document.querySelectorAll(".tab").forEach(tab=>{
+    tab.addEventListener("click", ()=>{
+      document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+      tab.classList.add("active");
+      document.getElementById("panel-"+tab.dataset.tab).classList.add("active");
+      // 보스전 탭에 들어오면 전투 준비/재개
+      if(tab.dataset.tab==="boss"){
+        renderCastle(); renderAmmoRail();
+        if(battle.pendingStart){ battle.pendingStart=false; startStage(); }
+        else if(!battle.active && !battle.over){ startStage(); }
+      }
+      // 설정 탭 진입 시 갱신
+      if(tab.dataset.tab==="settings"){ renderSettings(); }
+      if(tab.dataset.tab==="enchant"){ renderEnchant(); }
+    });
+  });
+
+  // 마법부여 버튼
+  const enchBtn = document.getElementById("enchantBtn");
+  if(enchBtn) enchBtn.addEventListener("click", doEnchant);
+
+  // 설정: 옵션 체크박스 / 칭호 입력
+  const bindOpt = (id, key)=>{
+    const el = document.getElementById(id);
+    if(el) el.addEventListener("change", ()=>{ S[key]=el.checked; applyAnimSetting(); });
+  };
+  bindOpt("optFloater","optFloater");
+  bindOpt("optAnim","optAnim");
+  bindOpt("optToast","optToast");
+  const titleInput = document.getElementById("optTitle");
+  if(titleInput) titleInput.addEventListener("input", ()=>{ S.title=titleInput.value.slice(0,12); renderTitle(); });
+
+  // 뽑기
+  document.getElementById("gachaBtn1").addEventListener("click", ()=>doGacha(1));
+  document.getElementById("gachaBtn10").addEventListener("click", ()=>doGacha(10));
+
+  // 보스 공격
+  document.getElementById("attackBtn").addEventListener("click", attackBoss);
+  // 성 업그레이드 버튼
+  document.getElementById("upCastle").addEventListener("click", buyCastleUp);
+  document.getElementById("upTurret").addEventListener("click", buyTurretUp);
+
+  // 환생
+  document.getElementById("rebirthBtn").addEventListener("click", doRebirth);
+
+  // 저장 / 초기화
+  document.getElementById("saveBtn").addEventListener("click", ()=>{ save(true); toast("게임을 저장했습니다."); });
+  // 전체 초기화: confirm이 차단되는 환경(인앱 브라우저 등)에서도 동작하도록
+  // 첫 클릭 = 경고로 전환, 3초 내 재클릭 = 실제 초기화
+  let resetArmed = false;
+  let resetTimer = null;
+  const resetBtn = document.getElementById("resetBtn");
+  resetBtn.addEventListener("click", ()=>{
+    if(!resetArmed){
+      resetArmed = true;
+      const orig = resetBtn.textContent;
+      resetBtn.textContent = "정말 초기화? (다시 탭)";
+      resetBtn.style.background = "var(--vermilion)";
+      resetBtn.style.color = "var(--washi)";
+      resetTimer = setTimeout(()=>{
+        resetArmed = false;
+        resetBtn.textContent = orig;
+        resetBtn.style.background = "";
+        resetBtn.style.color = "";
+      }, 3000);
+      return;
+    }
+    // 두 번째 클릭 → 실제 초기화
+    clearTimeout(resetTimer);
+    resetArmed = false;
+    resetBtn.textContent = "전체 초기화";
+    resetBtn.style.background = "";
+    resetBtn.style.color = "";
+    doFullReset();
+  });
+
+  function doFullReset(){
+    try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+    S = defaultState();
+    resetBattle();
+    renderAll();
+    save(true);            // 즉시 깨끗한 상태로 저장(자동저장 타이밍 무관)
+    toast("게임을 초기화했습니다.");
+  }
+
+  // 오프라인 모달 닫기
+  document.getElementById("offlineClose").addEventListener("click", ()=>{
+    document.getElementById("offlineModal").classList.remove("show");
+  });
+
+  // 페이지 종료 직전 저장
+  window.addEventListener("beforeunload", ()=>save());
+}
+
+/* ====================== 초기화 ====================== */
+function init(){
+  const had = load();
+  // 설정 기본값 보정 (구버전 세이브 호환)
+  if(!S.theme) S.theme="dark";
+  if(!S.throwSkin || !ART_SHURIKEN[S.throwSkin]) S.throwSkin="fist";
+  if(S.optFloater==null) S.optFloater=true;
+  if(S.optAnim==null) S.optAnim=true;
+  if(S.optToast==null) S.optToast=true;
+  if(S.title==null) S.title="";
+  applyTheme();           // 저장된 테마 적용
+  applyAnimSetting();
+  // 던지기 버튼 아이콘 = 선택한 스킨
+  const ti = document.getElementById("throwIcon");
+  if(ti) ti.innerHTML = ART_SHURIKEN[S.throwSkin] || ART_SHURIKEN.fist;
+  renderTitle();
+  bindEvents();
+  // 보스전은 탭 진입 시 시작 — 여기선 성/HP만 그려둔다
+  renderCastle();
+  // 성 내구도 보정 (구버전 세이브 호환)
+  if(!S.stage || S.stage<1) S.stage=1;
+  if(!S.castleMax || S.castleMax<=0){ S.castleMax=100+S.stage*6; }
+  if(S.castleHp==null || S.castleHp<=0 || S.castleHp>S.castleMax){ S.castleHp=S.castleMax; }
+  battle.pendingStart = true;   // 보스전 탭 처음 들어갈 때 시작
+  renderAll();
+  if(had) applyOffline();        // 저장 데이터 있을 때만 오프라인 보상
+  renderAll();
+
+  // 게임 루프 (10fps면 충분, 부드럽게 8회/초)
+  setInterval(tick, 125);
+  // 자동 저장 5초마다
+  setInterval(()=>save(false), 5000);
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+</body>
+</html>
